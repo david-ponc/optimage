@@ -1,0 +1,32 @@
+#![forbid(unsafe_code)]
+
+use rune::tok;
+use rune::{App, AppSpec, Cx, El, Titlebar, col, el, row, text};
+
+const HEIGHT: f32 = 32.0;
+
+#[derive(Default)]
+struct State;
+
+fn view(_: &State, cx: &mut Cx<State>) -> El {
+    let t = tok::theme(true);
+    let insets = cx.chrome_insets();
+    let titlebar = row()
+        .key("titlebar")
+        .w_full()
+        .h(HEIGHT)
+        .fill(t.bg)
+        .center_y()
+        .window_drag()
+        .pl(insets.leading + 12.0)
+        .pr(insets.trailing + 12.0)
+        .child(text("optimage").color(t.text))
+        .child(el().grow(1.0));
+    col().w_full().h_full().fill(t.bg).child(titlebar)
+}
+
+fn main() {
+    App::new(AppSpec::<State>::new("Optimage", (800.0, 600.0), State::default, view))
+        .titlebar(Titlebar::new(HEIGHT))
+        .run();
+}

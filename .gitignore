@@ -1,0 +1,5 @@
+/target
+
+# AI
+.agents
+skills-lock.json
