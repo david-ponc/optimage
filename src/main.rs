@@ -1,12 +1,15 @@
 #![forbid(unsafe_code)]
 
+#[allow(dead_code)]
+mod state;
+mod ui;
+
 use rune::tok;
 use rune::{App, AppSpec, Cx, El, Titlebar, col, el, row, text};
+use state::State;
+use ui::dropzone::dropzone;
 
 const HEIGHT: f32 = 32.0;
-
-#[derive(Default)]
-struct State;
 
 fn view(_: &State, cx: &mut Cx<State>) -> El {
     let t = tok::theme(true);
@@ -22,11 +25,22 @@ fn view(_: &State, cx: &mut Cx<State>) -> El {
         .pr(insets.trailing + 12.0)
         .child(text("optimage").color(t.text))
         .child(el().grow(1.0));
-    col().w_full().h_full().fill(t.bg).child(titlebar)
+    let content = col().w_full().grow(1.0).padding(24.0).child(dropzone());
+    col()
+        .w_full()
+        .h_full()
+        .fill(t.bg)
+        .child(titlebar)
+        .child(content)
 }
 
 fn main() {
-    App::new(AppSpec::<State>::new("Optimage", (800.0, 600.0), State::default, view))
-        .titlebar(Titlebar::new(HEIGHT))
-        .run();
+    App::new(AppSpec::<State>::new(
+        "Optimage",
+        (800.0, 600.0),
+        State::default,
+        view,
+    ))
+    .titlebar(Titlebar::new(HEIGHT))
+    .run();
 }
