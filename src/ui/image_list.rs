@@ -31,7 +31,7 @@ pub fn summary(images: &[InputImage]) -> Option<El> {
     let segment = |key: String, label: String| {
         text(label)
             .key(key)
-            .font(type_::BODY)
+            .font(type_::BODY.features("'tnum' 1"))
             .color(t.text_secondary)
             .transition(Transition::roll(Edge::Bottom).combined(Transition::blur(2.0)))
     };
@@ -151,7 +151,7 @@ fn image_row(image: &InputImage, separated: bool, delay: f32, hovered: bool) -> 
                 )
                 .child(
                     text(format_size(image.size_bytes))
-                        .font(type_::BODY)
+                        .font(type_::BODY.features("'tnum' 1"))
                         .color(t.text_secondary),
                 ),
         );
