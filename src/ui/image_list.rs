@@ -70,6 +70,7 @@ fn image_row(image: &InputImage, separated: bool, delay: f32) -> El {
         .child(
             col()
                 .grow(1.0)
+                .min_w(0.0)
                 .gap(4.0)
                 .child(title)
                 .child(
