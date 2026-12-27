@@ -7,6 +7,7 @@ use rune::tok;
 use rune::{App, AppSpec, Cx, El, FileDialogOptions, Titlebar, Tx, col, el, row, text};
 use state::{IMAGE_EXTENSIONS, State};
 use ui::dropzone::dropzone;
+use ui::image_list::image_list;
 use ui::section::section;
 
 const HEIGHT: f32 = 32.0;
@@ -42,12 +43,16 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
             state.add_image_files(paths);
         });
     let input_images = section("Input images", dropzone);
+    let selected_images = section("Selected images", image_list(&state.images))
+        .grow(1.0)
+        .min_h(0.0);
     let content = col()
         .w_full()
         .grow(1.0)
         .padding(24.0)
         .gap(24.0)
-        .child(input_images);
+        .child(input_images)
+        .child(selected_images);
     col()
         .w_full()
         .h_full()
@@ -59,7 +64,7 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
 fn main() {
     App::new(AppSpec::<State>::new(
         "Optimage",
-        (800.0, 600.0),
+        (1200.0, 400.0),
         State::default,
         view,
     ))

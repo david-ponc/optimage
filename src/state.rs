@@ -13,13 +13,15 @@ pub struct State {
 
 pub struct InputImage {
     pub path: PathBuf,
+    pub size_bytes: u64,
 }
 
 impl State {
     pub fn add_images(&mut self, paths: impl IntoIterator<Item = PathBuf>) {
         for path in paths {
             if !self.images.iter().any(|image| image.path == path) {
-                self.images.push(InputImage { path });
+                let size_bytes = file_size(&path);
+                self.images.push(InputImage { path, size_bytes });
             }
         }
     }
@@ -33,6 +35,24 @@ impl State {
             self.add_image_files(&paths);
         }
     }
+}
+
+fn file_size(path: &Path) -> u64 {
+    std::fs::metadata(path).map_or(0, |metadata| metadata.len())
+}
+
+pub fn format_size(bytes: u64) -> String {
+    const UNITS: [&str; 3] = ["KB", "MB", "GB"];
+    if bytes < 1024 {
+        return format!("{bytes} B");
+    }
+    let mut value = bytes as f64 / 1024.0;
+    let mut unit = 0;
+    while value >= 1024.0 && unit < UNITS.len() - 1 {
+        value /= 1024.0;
+        unit += 1;
+    }
+    format!("{value:.1} {}", UNITS[unit])
 }
 
 pub fn is_image_path(path: &Path) -> bool {
@@ -49,7 +69,7 @@ pub fn is_image_path(path: &Path) -> bool {
 mod tests {
     use std::path::{Path, PathBuf};
 
-    use super::{State, is_image_path};
+    use super::{State, format_size, is_image_path};
 
     fn paths(state: &State) -> Vec<PathBuf> {
         state
@@ -57,6 +77,12 @@ mod tests {
             .iter()
             .map(|image| image.path.clone())
             .collect()
+    }
+
+    fn temp_file(name: &str, contents: &[u8]) -> PathBuf {
+        let path = std::env::temp_dir().join(format!("optimage-state-{name}"));
+        std::fs::write(&path, contents).unwrap();
+        path
     }
 
     #[test]
@@ -137,6 +163,38 @@ mod tests {
         state.add_picked_files(Err(()));
 
         assert_eq!(paths(&state), [PathBuf::from("a.png")]);
+    }
+
+    #[test]
+    fn adds_images_with_their_file_size() {
+        let path = temp_file("size.png", &[0; 2048]);
+        let mut state = State::default();
+
+        state.add_images([path.clone()]);
+
+        assert_eq!(state.images[0].size_bytes, 2048);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn unreadable_images_are_added_with_zero_size() {
+        let mut state = State::default();
+
+        state.add_images([PathBuf::from("optimage-missing-file.png")]);
+
+        assert_eq!(state.images[0].size_bytes, 0);
+    }
+
+    #[test]
+    fn formats_sizes_in_bytes_kilobytes_megabytes_and_gigabytes() {
+        assert_eq!(format_size(0), "0 B");
+        assert_eq!(format_size(512), "512 B");
+        assert_eq!(format_size(1023), "1023 B");
+        assert_eq!(format_size(1024), "1.0 KB");
+        assert_eq!(format_size(1536), "1.5 KB");
+        assert_eq!(format_size(2_516_582), "2.4 MB");
+        assert_eq!(format_size(1024 * 1024 * 1024), "1.0 GB");
+        assert_eq!(format_size(3 * 1024 * 1024 * 1024), "3.0 GB");
     }
 
     #[test]
