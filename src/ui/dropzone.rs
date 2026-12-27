@@ -27,25 +27,30 @@ pub fn dropzone<S: 'static>(hovered: bool, on_choose: impl Fn(&mut S, &mut Tx) +
     let (fill, border) = if hovered {
         (t.hover, t.text_secondary)
     } else {
-        (t.card, t.separator)
+        (t.card, t.separator.alpha(0.1))
     };
     col()
         .key("dropzone")
         .w_full()
-        .h_full()
+        .aspect_ratio(4.0)
         .radius(12.0)
         .fill(fill)
         .border(1.0, border)
         .border_dash(6.0, 4.0)
         .justify_center()
         .items_center()
-        .gap(8.0)
-        .child(icon(&UPLOAD, 32.0).color(t.text_secondary))
-        .child(text("Drop images here").font(type_::TITLE).color(t.text))
+        .gap(18.0)
+        .child(icon(&UPLOAD, 24.0).color(t.text_secondary))
         .child(
-            text("Any image format. Other files are ignored.")
-                .font(type_::BODY)
-                .color(t.text_secondary),
+            col()
+                .gap(4.0)
+                .items_center()
+                .child(text("Drop images here").font(type_::TITLE).color(t.text))
+                .child(
+                    text("Any image format. Other files are ignored.")
+                        .font(type_::BODY)
+                        .color(t.text_secondary),
+                ),
         )
         .child(choose)
 }

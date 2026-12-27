@@ -7,6 +7,7 @@ use rune::tok;
 use rune::{App, AppSpec, Cx, El, FileDialogOptions, Titlebar, Tx, col, el, row, text};
 use state::{IMAGE_EXTENSIONS, State};
 use ui::dropzone::dropzone;
+use ui::section::section;
 
 const HEIGHT: f32 = 32.0;
 
@@ -40,7 +41,13 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
             state.drop_hovered = false;
             state.add_image_files(paths);
         });
-    let content = col().w_full().grow(1.0).padding(24.0).child(dropzone);
+    let input_images = section("Input images", dropzone);
+    let content = col()
+        .w_full()
+        .grow(1.0)
+        .padding(24.0)
+        .gap(24.0)
+        .child(input_images);
     col()
         .w_full()
         .h_full()
