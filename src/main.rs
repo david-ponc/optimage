@@ -64,7 +64,7 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
 fn main() {
     App::new(AppSpec::<State>::new(
         "Optimage",
-        (1200.0, 400.0),
+        (400.0, 1200.0),
         State::default,
         view,
     ))
