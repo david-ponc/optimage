@@ -14,7 +14,6 @@ const THUMBNAIL_SCALE: f32 = 2.0;
 pub struct State {
     pub images: Vec<InputImage>,
     pub drop_hovered: bool,
-    pub hovered_image: Option<PathBuf>,
     pub thumbnails: Option<ImageCache>,
 }
 
@@ -73,15 +72,8 @@ impl State {
         }
     }
 
-    pub fn set_hovered_image(&mut self, path: Option<PathBuf>) {
-        self.hovered_image = path;
-    }
-
     pub fn remove_image(&mut self, path: &Path) {
         self.images.retain(|image| image.path != path);
-        if self.hovered_image.as_deref() == Some(path) {
-            self.hovered_image = None;
-        }
     }
 }
 
@@ -196,17 +188,6 @@ mod tests {
     }
 
     #[test]
-    fn hover_stores_and_clears_the_hovered_image() {
-        let mut state = State::default();
-
-        state.set_hovered_image(Some(PathBuf::from("a.png")));
-        assert_eq!(state.hovered_image, Some(PathBuf::from("a.png")));
-
-        state.set_hovered_image(None);
-        assert!(state.hovered_image.is_none());
-    }
-
-    #[test]
     fn removes_the_matching_image_and_keeps_the_order_of_the_others() {
         let mut state = State::default();
         state.add_images([
@@ -231,17 +212,6 @@ mod tests {
         state.remove_image(Path::new("missing.png"));
 
         assert_eq!(paths(&state), [PathBuf::from("a.png")]);
-    }
-
-    #[test]
-    fn removing_the_hovered_image_clears_the_hover() {
-        let mut state = State::default();
-        state.add_images([PathBuf::from("a.png"), PathBuf::from("b.jpg")]);
-        state.set_hovered_image(Some(PathBuf::from("a.png")));
-
-        state.remove_image(Path::new("a.png"));
-
-        assert!(state.hovered_image.is_none());
     }
 
     #[test]

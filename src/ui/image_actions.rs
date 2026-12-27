@@ -42,6 +42,7 @@ pub fn image_actions(path: &Path, bottom_inset: f32) -> El {
         .pr(12.0)
         .center_y()
         .transition(Transition::none())
+        .group_opacity(0.0, 1.0)
         .linear_gradient(FRAC_PI_2, [(0.0, t.bg.alpha(0.0)), (0.5, t.bg)])
         .child(trash)
 }

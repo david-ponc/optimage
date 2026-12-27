@@ -46,7 +46,7 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
     let selected_images = section(
         "Selected images",
         summary(&state.images),
-        image_list(&state.images, state.hovered_image.as_deref()),
+        image_list(&state.images),
     )
     .grow(1.0)
     .min_h(0.0);

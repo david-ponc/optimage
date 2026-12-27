@@ -1,12 +1,11 @@
 use rune::tok::type_;
-use std::path::Path;
 
 use rune::{
-    Curve, Easing, Edge, El, Icon, ScrollSpec, Stagger, SurfaceFit, Transition, Tx, col, el, icon,
-    row, text, tok,
+    Curve, Easing, Edge, El, Icon, ScrollSpec, Stagger, SurfaceFit, Transition, col, el, icon, row,
+    text, tok,
 };
 
-use crate::state::{InputImage, State, format_size, summarize_images};
+use crate::state::{InputImage, format_size, summarize_images};
 use crate::ui::badge::badge;
 use crate::ui::image_actions::image_actions;
 
@@ -47,7 +46,7 @@ pub fn summary(images: &[InputImage]) -> Option<El> {
     )
 }
 
-pub fn image_list(images: &[InputImage], hovered: Option<&Path>) -> El {
+pub fn image_list(images: &[InputImage]) -> El {
     let last = images.len().saturating_sub(1);
     let stagger = Stagger::new(0.05);
     images.iter().enumerate().fold(
@@ -59,8 +58,7 @@ pub fn image_list(images: &[InputImage], hovered: Option<&Path>) -> El {
             .scroll_edge_fade(24.0),
         |list, (index, image)| {
             let delay = stagger.delay(index.min(STAGGERED_ROWS), images.len());
-            let is_hovered = hovered == Some(image.path.as_path());
-            list.child(image_row(image, index < last, delay, is_hovered))
+            list.child(image_row(image, index < last, delay))
         },
     )
 }
@@ -96,9 +94,8 @@ fn thumbnail(image: &InputImage) -> El {
     }
 }
 
-fn image_row(image: &InputImage, separated: bool, delay: f32, hovered: bool) -> El {
+fn image_row(image: &InputImage, separated: bool, delay: f32) -> El {
     let t = tok::theme(true);
-    let hover_path = image.path.clone();
     let name = image
         .path
         .file_name()
@@ -133,9 +130,7 @@ fn image_row(image: &InputImage, separated: bool, delay: f32, hovered: bool) -> 
             Transition::blur(4.0),
         ))
         .enter_delay(delay)
-        .on_hover_change(move |state: &mut State, inside: bool, _: &mut Tx| {
-            state.set_hovered_image(inside.then(|| hover_path.clone()));
-        })
+        .hover_group_focus()
         .child(thumbnail(image))
         .child(
             col()
@@ -155,14 +150,10 @@ fn image_row(image: &InputImage, separated: bool, delay: f32, hovered: bool) -> 
                         .color(t.text_secondary),
                 ),
         );
-    let row = if hovered {
-        row.child(image_actions(
-            &image.path,
-            if separated { 1.0 } else { 0.0 },
-        ))
-    } else {
-        row
-    };
+    let row = row.child(image_actions(
+        &image.path,
+        if separated { 1.0 } else { 0.0 },
+    ));
     if separated {
         row.border_sides([0.0, 0.0, 1.0, 0.0], t.separator.alpha(0.1))
     } else {
