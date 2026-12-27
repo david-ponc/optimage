@@ -1,27 +1,63 @@
 use std::path::{Path, PathBuf};
 
+use rune::{Image, ImageCache};
+
 pub const IMAGE_EXTENSIONS: &[&str] = &[
     "avif", "bmp", "dds", "exr", "gif", "hdr", "heic", "heif", "ico", "jpeg", "jpg", "jpe", "pam",
     "pbm", "pgm", "png", "pnm", "ppm", "qoi", "svg", "tga", "tif", "tiff", "webp",
 ];
 
+const THUMBNAIL_PT: f32 = 40.0;
+const THUMBNAIL_SCALE: f32 = 2.0;
+
 #[derive(Default)]
 pub struct State {
     pub images: Vec<InputImage>,
     pub drop_hovered: bool,
+    pub thumbnails: Option<ImageCache>,
 }
 
 pub struct InputImage {
     pub path: PathBuf,
     pub size_bytes: u64,
+    pub thumbnail: Option<Image>,
+    pub revealed: bool,
+}
+
+impl InputImage {
+    pub fn ready_thumbnail(&self) -> Option<&Image> {
+        self.thumbnail
+            .as_ref()
+            .filter(|thumbnail| thumbnail.is_ready() && thumbnail.error().is_none())
+    }
 }
 
 impl State {
+    pub fn reveal_ready_thumbnails(&mut self) -> bool {
+        let mut changed = false;
+        for image in self.images.iter_mut().filter(|image| !image.revealed) {
+            if image.ready_thumbnail().is_some() {
+                image.revealed = true;
+                changed = true;
+            }
+        }
+        changed
+    }
+
     pub fn add_images(&mut self, paths: impl IntoIterator<Item = PathBuf>) {
         for path in paths {
             if !self.images.iter().any(|image| image.path == path) {
                 let size_bytes = file_size(&path);
-                self.images.push(InputImage { path, size_bytes });
+                let thumbnail = self
+                    .thumbnails
+                    .as_ref()
+                    .map(|cache| cache.file_scaled(&path, THUMBNAIL_PT, THUMBNAIL_SCALE));
+                self.images.push(InputImage {
+                    path,
+                    size_bytes,
+                    thumbnail,
+                    revealed: false,
+                });
             }
         }
     }
@@ -42,9 +78,14 @@ fn file_size(path: &Path) -> u64 {
 }
 
 pub fn format_size(bytes: u64) -> String {
+    let (value, unit) = size_parts(bytes);
+    format!("{value} {unit}")
+}
+
+pub fn size_parts(bytes: u64) -> (String, &'static str) {
     const UNITS: [&str; 3] = ["KB", "MB", "GB"];
     if bytes < 1024 {
-        return format!("{bytes} B");
+        return (bytes.to_string(), "B");
     }
     let mut value = bytes as f64 / 1024.0;
     let mut unit = 0;
@@ -52,7 +93,32 @@ pub fn format_size(bytes: u64) -> String {
         value /= 1024.0;
         unit += 1;
     }
-    format!("{value:.1} {}", UNITS[unit])
+    (format!("{value:.1}"), UNITS[unit])
+}
+
+pub struct ImagesSummary {
+    pub count: usize,
+    pub total_bytes: u64,
+}
+
+impl ImagesSummary {
+    pub fn noun(&self) -> &'static str {
+        if self.count == 1 { "image" } else { "images" }
+    }
+
+    pub fn size(&self) -> (String, &'static str) {
+        size_parts(self.total_bytes)
+    }
+}
+
+pub fn summarize_images(images: &[InputImage]) -> Option<ImagesSummary> {
+    if images.is_empty() {
+        return None;
+    }
+    Some(ImagesSummary {
+        count: images.len(),
+        total_bytes: images.iter().map(|image| image.size_bytes).sum(),
+    })
 }
 
 pub fn is_image_path(path: &Path) -> bool {
@@ -68,8 +134,11 @@ pub fn is_image_path(path: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use std::path::{Path, PathBuf};
+    use std::sync::Arc;
 
-    use super::{State, format_size, is_image_path};
+    use rune::ImageCache;
+
+    use super::{InputImage, State, format_size, is_image_path, size_parts, summarize_images};
 
     fn paths(state: &State) -> Vec<PathBuf> {
         state
@@ -77,6 +146,15 @@ mod tests {
             .iter()
             .map(|image| image.path.clone())
             .collect()
+    }
+
+    fn image(size_bytes: u64) -> InputImage {
+        InputImage {
+            path: PathBuf::from("image.png"),
+            size_bytes,
+            thumbnail: None,
+            revealed: false,
+        }
     }
 
     fn temp_file(name: &str, contents: &[u8]) -> PathBuf {
@@ -186,6 +264,42 @@ mod tests {
     }
 
     #[test]
+    fn requests_a_thumbnail_for_each_image_when_the_cache_is_attached() {
+        let path = temp_file("thumbnail.png", &[0; 16]);
+        let mut state = State {
+            thumbnails: Some(ImageCache::new(Arc::new(|| {}))),
+            ..State::default()
+        };
+
+        state.add_images([path.clone()]);
+
+        assert!(state.images[0].thumbnail.is_some());
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn images_have_no_thumbnail_without_a_cache() {
+        let mut state = State::default();
+
+        state.add_images([PathBuf::from("optimage-missing-file.png")]);
+
+        assert!(state.images[0].thumbnail.is_none());
+        assert!(state.images[0].ready_thumbnail().is_none());
+    }
+
+    #[test]
+    fn pending_thumbnails_are_not_revealed() {
+        let mut state = State {
+            thumbnails: Some(ImageCache::new(Arc::new(|| {}))),
+            ..State::default()
+        };
+        state.add_images([PathBuf::from("optimage-missing-file.png")]);
+
+        assert!(!state.reveal_ready_thumbnails());
+        assert!(!state.images[0].revealed);
+    }
+
+    #[test]
     fn formats_sizes_in_bytes_kilobytes_megabytes_and_gigabytes() {
         assert_eq!(format_size(0), "0 B");
         assert_eq!(format_size(512), "512 B");
@@ -195,6 +309,39 @@ mod tests {
         assert_eq!(format_size(2_516_582), "2.4 MB");
         assert_eq!(format_size(1024 * 1024 * 1024), "1.0 GB");
         assert_eq!(format_size(3 * 1024 * 1024 * 1024), "3.0 GB");
+    }
+
+    #[test]
+    fn size_parts_split_value_from_unit() {
+        assert_eq!(size_parts(512), ("512".to_string(), "B"));
+        assert_eq!(size_parts(1536), ("1.5".to_string(), "KB"));
+        assert_eq!(size_parts(3 * 1024 * 1024), ("3.0".to_string(), "MB"));
+    }
+
+    #[test]
+    fn summary_is_none_without_images() {
+        assert!(summarize_images(&[]).is_none());
+    }
+
+    #[test]
+    fn summary_counts_one_image_with_singular_label() {
+        let summary = summarize_images(&[image(512)]).unwrap();
+
+        assert_eq!(summary.count, 1);
+        assert_eq!(summary.noun(), "image");
+        assert_eq!(summary.size(), ("512".to_string(), "B"));
+    }
+
+    #[test]
+    fn summary_sums_sizes_with_plural_label() {
+        let images = [image(1024), image(1536), image(2048)];
+
+        let summary = summarize_images(&images).unwrap();
+
+        assert_eq!(summary.count, 3);
+        assert_eq!(summary.total_bytes, 4608);
+        assert_eq!(summary.noun(), "images");
+        assert_eq!(summary.size(), ("4.5".to_string(), "KB"));
     }
 
     #[test]

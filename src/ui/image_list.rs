@@ -1,7 +1,10 @@
 use rune::tok::type_;
-use rune::{El, Icon, ScrollSpec, Stagger, Transition, col, icon, row, text, tok};
+use rune::{
+    Curve, Easing, Edge, El, Icon, ScrollSpec, Stagger, SurfaceFit, Transition, col, el, icon, row,
+    text, tok,
+};
 
-use crate::state::{InputImage, format_size};
+use crate::state::{InputImage, format_size, summarize_images};
 use crate::ui::badge::badge;
 
 static IMAGE: Icon = Icon {
@@ -15,6 +18,31 @@ static IMAGE: Icon = Icon {
 };
 
 const STAGGERED_ROWS: usize = 12;
+
+pub fn summary(images: &[InputImage]) -> Option<El> {
+    let t = tok::theme(true);
+    let summary = summarize_images(images)?;
+    let (size_value, size_unit) = summary.size();
+    let count = summary.count.to_string();
+    let noun = summary.noun();
+    let segment = |key: String, label: String| {
+        text(label)
+            .key(key)
+            .font(type_::BODY)
+            .color(t.text_secondary)
+            .transition(Transition::roll(Edge::Bottom).combined(Transition::blur(2.0)))
+    };
+    Some(
+        row()
+            .gap(4.0)
+            .center_y()
+            .child(segment(format!("count:{count}"), count.clone()))
+            .child(segment(format!("noun:{noun}"), noun.to_string()))
+            .child(text("/").font(type_::BODY).color(t.text_secondary))
+            .child(segment(format!("size:{size_value}"), size_value.clone()))
+            .child(segment(format!("unit:{size_unit}"), size_unit.to_string())),
+    )
+}
 
 pub fn image_list(images: &[InputImage]) -> El {
     let last = images.len().saturating_sub(1);
@@ -31,6 +59,37 @@ pub fn image_list(images: &[InputImage]) -> El {
             list.child(image_row(image, index < last, delay))
         },
     )
+}
+
+fn thumbnail(image: &InputImage) -> El {
+    let t = tok::theme(true);
+    let fade = Curve::tween(0.2, Easing::EASE_OUT);
+    let placeholder_opacity = if image.revealed { 0.0 } else { 1.0 };
+    let frame = col()
+        .w(40.0)
+        .h(40.0)
+        .radius(6.0)
+        .fill(t.control_track)
+        .justify_center()
+        .items_center()
+        .child(
+            icon(&IMAGE, 24.0)
+                .color(t.text_secondary)
+                .opacity(placeholder_opacity)
+                .opacity_motion(fade),
+        );
+    match image.thumbnail.as_ref() {
+        Some(thumbnail) => frame.child(
+            el().absolute(0.0, 0.0)
+                .w(40.0)
+                .h(40.0)
+                .radius(6.0)
+                .pixels_fit(thumbnail.pixels(), SurfaceFit::Fill)
+                .opacity(1.0 - placeholder_opacity)
+                .opacity_motion(fade),
+        ),
+        None => frame,
+    }
 }
 
 fn image_row(image: &InputImage, separated: bool, delay: f32) -> El {
@@ -66,7 +125,7 @@ fn image_row(image: &InputImage, separated: bool, delay: f32) -> El {
         .center_y()
         .transition(Transition::offset(0.0, 12.0).combined(Transition::opacity()))
         .enter_delay(delay)
-        .child(icon(&IMAGE, 24.0).color(t.text_secondary))
+        .child(thumbnail(image))
         .child(
             col()
                 .grow(1.0)

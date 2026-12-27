@@ -4,10 +4,10 @@ mod state;
 mod ui;
 
 use rune::tok;
-use rune::{App, AppSpec, Cx, El, FileDialogOptions, Titlebar, Tx, col, el, row, text};
+use rune::{App, AppSpec, Cx, El, FileDialogOptions, ImageCache, Titlebar, Tx, col, el, row, text};
 use state::{IMAGE_EXTENSIONS, State};
 use ui::dropzone::dropzone;
-use ui::image_list::image_list;
+use ui::image_list::{image_list, summary};
 use ui::section::section;
 
 const HEIGHT: f32 = 32.0;
@@ -42,10 +42,14 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
             state.drop_hovered = false;
             state.add_image_files(paths);
         });
-    let input_images = section("Input images", dropzone);
-    let selected_images = section("Selected images", image_list(&state.images))
-        .grow(1.0)
-        .min_h(0.0);
+    let input_images = section("Input images", None, dropzone);
+    let selected_images = section(
+        "Selected images",
+        summary(&state.images),
+        image_list(&state.images),
+    )
+    .grow(1.0)
+    .min_h(0.0);
     let content = col()
         .w_full()
         .grow(1.0)
@@ -62,12 +66,8 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
 }
 
 fn main() {
-    App::new(AppSpec::<State>::new(
-        "Optimage",
-        (400.0, 1200.0),
-        State::default,
-        view,
-    ))
-    .titlebar(Titlebar::new(HEIGHT))
-    .run();
+    let mut spec = AppSpec::<State>::new("Optimage", (460.0, 960.0), State::default, view);
+    spec.setup = Some(|state, waker| state.thumbnails = Some(ImageCache::new(waker)));
+    spec.poll = Some(|state, _, _| state.reveal_ready_thumbnails());
+    App::new(spec).titlebar(Titlebar::new(HEIGHT)).run();
 }
