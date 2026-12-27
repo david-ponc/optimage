@@ -1,9 +1,10 @@
 use rune::tok::type_;
 
 use rune::{
-    Curve, Easing, Edge, El, Icon, ScrollSpec, Stagger, SurfaceFit, Transition, col, el, icon, row,
-    text, tok,
+    Curve, Easing, El, Icon, ScrollSpec, Stagger, SurfaceFit, Transition, col, el, icon, row, text,
+    tok,
 };
+use rune_kit_core::{Kit, RollingText};
 
 use crate::state::{InputImage, format_size, summarize_images};
 use crate::ui::badge::badge;
@@ -25,24 +26,16 @@ pub fn summary(images: &[InputImage]) -> Option<El> {
     let t = tok::theme(true);
     let summary = summarize_images(images)?;
     let (size_value, size_unit) = summary.size();
-    let count = summary.count.to_string();
-    let noun = summary.noun();
-    let segment = |key: String, label: String| {
-        text(label)
-            .key(key)
+    let label = format!(
+        "{} {} / {size_value} {size_unit}",
+        summary.count,
+        summary.noun()
+    );
+    Some(
+        RollingText::new("images-summary", label)
             .font(type_::BODY.features("'tnum' 1"))
             .color(t.text_secondary)
-            .transition(Transition::roll(Edge::Bottom).combined(Transition::blur(2.0)))
-    };
-    Some(
-        row()
-            .gap(4.0)
-            .center_y()
-            .child(segment(format!("count:{count}"), count.clone()))
-            .child(segment(format!("noun:{noun}"), noun.to_string()))
-            .child(text("/").font(type_::BODY).color(t.text_secondary))
-            .child(segment(format!("size:{size_value}"), size_value.clone()))
-            .child(segment(format!("unit:{size_unit}"), size_unit.to_string())),
+            .build(&Kit::neutral(true)),
     )
 }
 
