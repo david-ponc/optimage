@@ -1,5 +1,6 @@
 use rune::tok::type_;
-use rune::{El, Icon, Tx, col, icon, row, text, tok};
+use rune::{El, Icon, Tx, col, icon, text, tok};
+use rune_kit_core::{Button, ControlSize, Kit};
 
 static UPLOAD: Icon = Icon {
     name: "optimage-upload",
@@ -13,17 +14,10 @@ static UPLOAD: Icon = Icon {
 
 pub fn dropzone<S: 'static>(hovered: bool, on_choose: impl Fn(&mut S, &mut Tx) + 'static) -> El {
     let t = tok::theme(true);
-    let choose = row()
-        .key("dropzone-choose")
-        .h(32.0)
-        .px(14.0)
-        .radius(6.0)
-        .fill(t.control_track)
-        .hover_fill(t.hover)
-        .center_y()
-        .focusable(true)
+    let choose = Button::new("Choose images")
+        .control_size(ControlSize::Large)
         .on_press(on_choose)
-        .child(text("Choose images").font(type_::LABEL).color(t.text));
+        .build(&Kit::neutral(true));
     let (fill, border) = if hovered {
         (t.hover, t.text_secondary)
     } else {
