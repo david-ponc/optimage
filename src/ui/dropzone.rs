@@ -1,6 +1,6 @@
 use rune::tok::type_;
-use rune::{El, Icon, Tx, col, icon, text, tok};
-use rune_kit_core::{Button, ControlSize, Kit};
+use rune::{El, Icon, Tx, col, icon, text};
+use rune_kit_core::{Button, ButtonVariant, ControlSize, Kit};
 
 static UPLOAD: Icon = Icon {
     name: "optimage-upload",
@@ -13,15 +13,17 @@ static UPLOAD: Icon = Icon {
 };
 
 pub fn dropzone<S: 'static>(hovered: bool, on_choose: impl Fn(&mut S, &mut Tx) + 'static) -> El {
-    let t = tok::theme(true);
+    let kit = Kit::neutral(true);
+    let c = &kit.c;
     let choose = Button::new("Choose images")
+        .variant(ButtonVariant::Contrast)
         .control_size(ControlSize::Large)
         .on_press(on_choose)
-        .build(&Kit::neutral(true));
+        .build(&kit);
     let (fill, border) = if hovered {
-        (t.hover, t.text_secondary)
+        (c.surface_raised_hover, c.border_strong)
     } else {
-        (t.card, t.separator.alpha(0.1))
+        (c.surface_raised, c.border_muted)
     };
     col()
         .key("dropzone")
@@ -35,16 +37,16 @@ pub fn dropzone<S: 'static>(hovered: bool, on_choose: impl Fn(&mut S, &mut Tx) +
         .justify_center()
         .items_center()
         .gap(16.0)
-        .child(icon(&UPLOAD, 24.0).color(t.text_secondary))
+        .child(icon(&UPLOAD, 24.0).color(c.icon_muted))
         .child(
             col()
                 .gap(4.0)
                 .items_center()
-                .child(text("Drop images here").font(type_::TITLE).color(t.text))
+                .child(text("Drop images here").font(type_::TITLE).color(c.text_base))
                 .child(
                     text("Any image format. Other files are ignored.")
                         .font(type_::BODY)
-                        .color(t.text_secondary),
+                        .color(c.text_muted),
                 ),
         )
         .child(choose)
