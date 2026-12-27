@@ -1,5 +1,5 @@
 use rune::tok::type_;
-use rune::{El, Icon, col, icon, row, text, tok};
+use rune::{El, Icon, Tx, col, icon, row, text, tok};
 
 static UPLOAD: Icon = Icon {
     name: "optimage-upload",
@@ -11,7 +11,7 @@ static UPLOAD: Icon = Icon {
     ),
 };
 
-pub fn dropzone(hovered: bool) -> El {
+pub fn dropzone<S: 'static>(hovered: bool, on_choose: impl Fn(&mut S, &mut Tx) + 'static) -> El {
     let t = tok::theme(true);
     let choose = row()
         .key("dropzone-choose")
@@ -22,6 +22,7 @@ pub fn dropzone(hovered: bool) -> El {
         .hover_fill(t.hover)
         .center_y()
         .focusable(true)
+        .on_press(on_choose)
         .child(text("Choose images").font(type_::LABEL).color(t.text));
     let (fill, border) = if hovered {
         (t.hover, t.text_secondary)

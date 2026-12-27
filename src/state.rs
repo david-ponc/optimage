@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-const IMAGE_EXTENSIONS: &[&str] = &[
+pub const IMAGE_EXTENSIONS: &[&str] = &[
     "avif", "bmp", "dds", "exr", "gif", "hdr", "heic", "heif", "ico", "jpeg", "jpg", "jpe", "pam",
     "pbm", "pgm", "png", "pnm", "ppm", "qoi", "svg", "tga", "tif", "tiff", "webp",
 ];
@@ -24,8 +24,14 @@ impl State {
         }
     }
 
-    pub fn add_dropped_files(&mut self, paths: &[PathBuf]) {
+    pub fn add_image_files(&mut self, paths: &[PathBuf]) {
         self.add_images(paths.iter().filter(|path| is_image_path(path)).cloned());
+    }
+
+    pub fn add_picked_files<E>(&mut self, result: Result<Option<Vec<PathBuf>>, E>) {
+        if let Ok(Some(paths)) = result {
+            self.add_image_files(&paths);
+        }
     }
 }
 
@@ -107,10 +113,37 @@ mod tests {
     }
 
     #[test]
-    fn dropped_files_keep_only_images_in_order_without_duplicates() {
+    fn picked_files_are_added_in_order_without_duplicates() {
+        let mut state = State::default();
+        state.add_images([PathBuf::from("a.png")]);
+
+        state.add_picked_files(Ok::<_, ()>(Some(vec![
+            PathBuf::from("b.jpg"),
+            PathBuf::from("a.png"),
+        ])));
+
+        assert_eq!(
+            paths(&state),
+            [PathBuf::from("a.png"), PathBuf::from("b.jpg")]
+        );
+    }
+
+    #[test]
+    fn cancelled_or_failed_picks_leave_state_unchanged() {
+        let mut state = State::default();
+        state.add_images([PathBuf::from("a.png")]);
+
+        state.add_picked_files(Ok::<_, ()>(None));
+        state.add_picked_files(Err(()));
+
+        assert_eq!(paths(&state), [PathBuf::from("a.png")]);
+    }
+
+    #[test]
+    fn image_files_keep_only_images_in_order_without_duplicates() {
         let mut state = State::default();
 
-        state.add_dropped_files(&[
+        state.add_image_files(&[
             PathBuf::from("a.png"),
             PathBuf::from("notes.txt"),
             PathBuf::from("b.jpg"),

@@ -4,8 +4,8 @@ mod state;
 mod ui;
 
 use rune::tok;
-use rune::{App, AppSpec, Cx, El, Titlebar, col, el, row, text};
-use state::State;
+use rune::{App, AppSpec, Cx, El, FileDialogOptions, Titlebar, Tx, col, el, row, text};
+use state::{IMAGE_EXTENSIONS, State};
 use ui::dropzone::dropzone;
 
 const HEIGHT: f32 = 32.0;
@@ -24,11 +24,21 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
         .pr(insets.trailing + 12.0)
         .child(text("optimage").color(t.text))
         .child(el().grow(1.0));
-    let dropzone = dropzone(state.drop_hovered)
+    let choose = |_: &mut State, tx: &mut Tx| {
+        let options = FileDialogOptions {
+            title: "Choose images".into(),
+            ..FileDialogOptions::new()
+        }
+        .filter("Images", IMAGE_EXTENSIONS);
+        tx.open_files(options, |state: &mut State, result, _| {
+            state.add_picked_files(result)
+        });
+    };
+    let dropzone = dropzone(state.drop_hovered, choose)
         .on_drop_hover(|state: &mut State, hovered, _| state.drop_hovered = hovered)
         .on_drop_files(|state: &mut State, paths, _| {
             state.drop_hovered = false;
-            state.add_dropped_files(paths);
+            state.add_image_files(paths);
         });
     let content = col().w_full().grow(1.0).padding(24.0).child(dropzone);
     col()
