@@ -128,7 +128,10 @@ fn image_row(image: &InputImage, separated: bool, delay: f32, hovered: bool) -> 
         .px(12.0)
         .gap(12.0)
         .center_y()
-        .transition(Transition::offset(0.0, 12.0).combined(Transition::opacity()))
+        .transition(Transition::asymmetric(
+            Transition::offset(0.0, 12.0).combined(Transition::opacity()),
+            Transition::blur(4.0),
+        ))
         .enter_delay(delay)
         .on_hover_change(move |state: &mut State, inside: bool, _: &mut Tx| {
             state.set_hovered_image(inside.then(|| hover_path.clone()));

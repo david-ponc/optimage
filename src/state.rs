@@ -76,6 +76,13 @@ impl State {
     pub fn set_hovered_image(&mut self, path: Option<PathBuf>) {
         self.hovered_image = path;
     }
+
+    pub fn remove_image(&mut self, path: &Path) {
+        self.images.retain(|image| image.path != path);
+        if self.hovered_image.as_deref() == Some(path) {
+            self.hovered_image = None;
+        }
+    }
 }
 
 fn file_size(path: &Path) -> u64 {
@@ -196,6 +203,44 @@ mod tests {
         assert_eq!(state.hovered_image, Some(PathBuf::from("a.png")));
 
         state.set_hovered_image(None);
+        assert!(state.hovered_image.is_none());
+    }
+
+    #[test]
+    fn removes_the_matching_image_and_keeps_the_order_of_the_others() {
+        let mut state = State::default();
+        state.add_images([
+            PathBuf::from("a.png"),
+            PathBuf::from("b.jpg"),
+            PathBuf::from("c.webp"),
+        ]);
+
+        state.remove_image(Path::new("b.jpg"));
+
+        assert_eq!(
+            paths(&state),
+            [PathBuf::from("a.png"), PathBuf::from("c.webp")]
+        );
+    }
+
+    #[test]
+    fn removing_a_missing_image_leaves_the_state_unchanged() {
+        let mut state = State::default();
+        state.add_images([PathBuf::from("a.png")]);
+
+        state.remove_image(Path::new("missing.png"));
+
+        assert_eq!(paths(&state), [PathBuf::from("a.png")]);
+    }
+
+    #[test]
+    fn removing_the_hovered_image_clears_the_hover() {
+        let mut state = State::default();
+        state.add_images([PathBuf::from("a.png"), PathBuf::from("b.jpg")]);
+        state.set_hovered_image(Some(PathBuf::from("a.png")));
+
+        state.remove_image(Path::new("a.png"));
+
         assert!(state.hovered_image.is_none());
     }
 

@@ -1,7 +1,9 @@
 use std::f32::consts::FRAC_PI_2;
 use std::path::Path;
 
-use rune::{Color, El, Icon, Transition, col, icon, row, tok};
+use rune::{Color, El, Icon, Transition, Tx, col, icon, row, tok};
+
+use crate::state::State;
 
 static TRASH: Icon = Icon {
     name: "optimage-trash",
@@ -17,6 +19,7 @@ static TRASH: Icon = Icon {
 pub fn image_actions(path: &Path, bottom_inset: f32) -> El {
     let t = tok::theme(true);
     let destructive = Color::srgb_u8(0xe5, 0x48, 0x4d);
+    let target = path.to_path_buf();
     let trash = col()
         .w(32.0)
         .h(32.0)
@@ -24,6 +27,13 @@ pub fn image_actions(path: &Path, bottom_inset: f32) -> El {
         .justify_center()
         .items_center()
         .hover_fill(destructive.alpha(0.12))
+        .role("button")
+        .label("Remove image")
+        .help("Removes the image from the list")
+        .on_press(move |state: &mut State, tx: &mut Tx| {
+            tx.animated();
+            state.remove_image(&target);
+        })
         .child(icon(&TRASH, 16.0).color(destructive));
     row()
         .key(format!("actions:{}", path.display()))
