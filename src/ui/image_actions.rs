@@ -1,7 +1,8 @@
 use std::f32::consts::FRAC_PI_2;
 use std::path::Path;
 
-use rune::{Color, El, Icon, Transition, Tx, col, icon, row, tok};
+use rune::{El, Icon, Transition, Tx, row};
+use rune_kit_core::{IconButton, IconButtonVariant, Kit};
 
 use crate::state::State;
 
@@ -17,24 +18,17 @@ static TRASH: Icon = Icon {
 };
 
 pub fn image_actions(path: &Path, bottom_inset: f32) -> El {
-    let t = tok::theme(true);
-    let destructive = Color::srgb_u8(0xe5, 0x48, 0x4d);
+    let kit = Kit::neutral(true);
     let target = path.to_path_buf();
-    let trash = col()
-        .w(32.0)
-        .h(32.0)
-        .radius(6.0)
-        .justify_center()
-        .items_center()
-        .hover_fill(destructive.alpha(0.12))
-        .role("button")
-        .label("Remove image")
-        .help("Removes the image from the list")
+    let trash = IconButton::new(&TRASH)
+        .variant(IconButtonVariant::GhostDanger)
+        .side(32.0)
+        .help("Remove image")
         .on_press(move |state: &mut State, tx: &mut Tx| {
             tx.animated();
             state.remove_image(&target);
         })
-        .child(icon(&TRASH, 16.0).color(destructive));
+        .build(&kit);
     row()
         .key(format!("actions:{}", path.display()))
         .pin(None, Some(0.0), Some(0.0), Some(bottom_inset))
@@ -43,6 +37,6 @@ pub fn image_actions(path: &Path, bottom_inset: f32) -> El {
         .center_y()
         .transition(Transition::none())
         .group_opacity(0.0, 1.0)
-        .linear_gradient(FRAC_PI_2, [(0.0, t.bg.alpha(0.0)), (0.5, t.bg)])
+        .linear_gradient(FRAC_PI_2, [(0.0, kit.c.page.alpha(0.0)), (0.5, kit.c.page)])
         .child(trash)
 }
