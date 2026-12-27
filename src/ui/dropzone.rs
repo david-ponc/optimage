@@ -11,7 +11,7 @@ static UPLOAD: Icon = Icon {
     ),
 };
 
-pub fn dropzone() -> El {
+pub fn dropzone(hovered: bool) -> El {
     let t = tok::theme(true);
     let choose = row()
         .key("dropzone-choose")
@@ -23,13 +23,18 @@ pub fn dropzone() -> El {
         .center_y()
         .focusable(true)
         .child(text("Choose images").font(type_::LABEL).color(t.text));
+    let (fill, border) = if hovered {
+        (t.hover, t.text_secondary)
+    } else {
+        (t.card, t.separator)
+    };
     col()
         .key("dropzone")
         .w_full()
         .h_full()
         .radius(12.0)
-        .fill(t.card)
-        .border(1.0, t.separator)
+        .fill(fill)
+        .border(1.0, border)
         .border_dash(6.0, 4.0)
         .justify_center()
         .items_center()
