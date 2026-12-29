@@ -44,6 +44,7 @@ pub struct InputImage {
     pub revealed: bool,
     pub status: ProcessingStatus,
     pub output: Option<ProcessedOutput>,
+    pub output_settings: Option<ProcessingSettings>,
     pub outdated: bool,
     pub save_error: Option<String>,
 }
@@ -116,6 +117,7 @@ impl State {
                     revealed: false,
                     status: ProcessingStatus::Pending,
                     output: None,
+                    output_settings: None,
                     outdated: false,
                     save_error: None,
                 });
@@ -153,9 +155,10 @@ impl State {
 
     fn settings_changed(&mut self) {
         self.settings_generation += 1;
+        let settings = self.settings;
         for image in &mut self.images {
             match image.status {
-                ProcessingStatus::Done => image.outdated = true,
+                ProcessingStatus::Done => image.outdated = image.output_settings != Some(settings),
                 ProcessingStatus::Processing => image.status = ProcessingStatus::Pending,
                 ProcessingStatus::Pending | ProcessingStatus::Failed(_) => {}
             }
@@ -251,7 +254,10 @@ impl State {
             return false;
         }
         match job.result {
-            Ok(output) => image.complete(output),
+            Ok(output) => {
+                image.complete(output);
+                image.output_settings = Some(self.settings);
+            }
             Err(reason) => image.fail(reason),
         }
         true
@@ -346,6 +352,7 @@ mod tests {
             revealed: false,
             status: ProcessingStatus::Pending,
             output: None,
+            output_settings: None,
             outdated: false,
             save_error: None,
         }
@@ -876,6 +883,33 @@ mod tests {
         assert!(state.images[0].outdated);
         assert!(state.images[0].can_download());
         assert_eq!(state.images[0].output.as_ref().unwrap().bytes, [1, 2]);
+    }
+
+    #[test]
+    fn returning_to_the_settings_of_the_output_clears_outdated() {
+        let mut state = queue_of(1, 1);
+        state.take_pending();
+        state.apply_result(done("img-0.png"));
+
+        state.set_optimization_level(OptimizationLevel::Fast);
+        assert!(state.images[0].outdated);
+        state.set_optimization_level(OptimizationLevel::Balanced);
+
+        assert!(!state.images[0].outdated);
+        assert_eq!(state.outdated_count(), 0);
+        assert!(state.images[0].can_download());
+    }
+
+    #[test]
+    fn returning_the_output_format_to_the_original_clears_outdated() {
+        let mut state = queue_of(1, 1);
+        state.take_pending();
+        state.apply_result(done("img-0.png"));
+
+        state.set_output_format(OutputFormat::Jpeg);
+        state.set_output_format(OutputFormat::Original);
+
+        assert_eq!(state.outdated_count(), 0);
     }
 
     #[test]
