@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod settings;
 mod state;
 mod ui;
 
@@ -9,8 +10,10 @@ use state::{IMAGE_EXTENSIONS, State};
 use ui::dropzone::dropzone;
 use ui::image_list::{image_list, summary};
 use ui::section::section;
+use ui::settings::settings_section;
 
 const HEIGHT: f32 = 32.0;
+const PADDING: f32 = 24.0;
 
 fn view(state: &State, cx: &mut Cx<State>) -> El {
     let dark = cx.system_dark();
@@ -44,6 +47,7 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
             state.add_image_files(paths);
         });
     let input_images = section("Input images", None, dropzone, dark);
+    let settings = settings_section(&state.settings, cx.window_size().0 - 2.0 * PADDING, dark);
     let selected_images = section(
         "Selected images",
         summary(&state.images, dark),
@@ -55,9 +59,10 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
     let content = col()
         .w_full()
         .grow(1.0)
-        .padding(24.0)
+        .padding(PADDING)
         .gap(24.0)
         .child(input_images)
+        .child(settings)
         .child(selected_images);
     col()
         .w_full()
