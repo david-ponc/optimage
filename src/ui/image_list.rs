@@ -136,6 +136,7 @@ fn image_row(image: &InputImage, separated: bool, delay: f32, dark: bool) -> El 
         .and_then(|extension| extension.to_str())
         .unwrap_or_default()
         .to_uppercase();
+    let kit = Kit::neutral(dark);
     let title = row()
         .w_full()
         .gap(8.0)
@@ -143,6 +144,26 @@ fn image_row(image: &InputImage, separated: bool, delay: f32, dark: bool) -> El 
         .child(text(name).font(type_::LABEL).color(t.text).truncate_fade())
         .child(badge(&extension, dark))
         .child(status_indicator(&image.status, dark));
+    let mut details = col()
+        .grow(1.0)
+        .min_w(0.0)
+        .gap(4.0)
+        .child(title)
+        .child(
+            text(parent)
+                .font(type_::BODY)
+                .color(t.text_secondary)
+                .truncate_fade(),
+        )
+        .child(size_line(image, dark));
+    if let Some(error) = &image.save_error {
+        details = details.child(
+            text(error.clone())
+                .font(type_::BODY)
+                .color(kit.c.danger.icon)
+                .truncate_fade(),
+        );
+    }
     let row = row()
         .key(image.path.display().to_string())
         .w_full()
@@ -157,22 +178,9 @@ fn image_row(image: &InputImage, separated: bool, delay: f32, dark: bool) -> El 
         .enter_delay(delay)
         .hover_group_focus()
         .child(thumbnail(image, dark))
-        .child(
-            col()
-                .grow(1.0)
-                .min_w(0.0)
-                .gap(4.0)
-                .child(title)
-                .child(
-                    text(parent)
-                        .font(type_::BODY)
-                        .color(t.text_secondary)
-                        .truncate_fade(),
-                )
-                .child(size_line(image, dark)),
-        );
+        .child(details);
     let row = row.child(image_actions(
-        &image.path,
+        image,
         if separated { 1.0 } else { 0.0 },
         dark,
     ));

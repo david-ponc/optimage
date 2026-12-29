@@ -1,10 +1,19 @@
 use std::f32::consts::FRAC_PI_2;
-use std::path::Path;
 
-use rune::{El, Icon, Transition, Tx, row};
+use rune::{El, FileDialogOptions, Icon, Transition, Tx, row};
 use rune_kit_core::{IconButton, IconButtonVariant, Kit};
 
-use crate::state::State;
+use crate::state::{InputImage, State};
+
+static DOWNLOAD: Icon = Icon {
+    name: "optimage-download",
+    view: 24.0,
+    body: concat!(
+        r#"<path d="M12 4V15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>"#,
+        r#"<path d="M7.5 10.5L12 15L16.5 10.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>"#,
+        r#"<path d="M5 19H19" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>"#
+    ),
+};
 
 static TRASH: Icon = Icon {
     name: "optimage-trash",
@@ -17,9 +26,45 @@ static TRASH: Icon = Icon {
     ),
 };
 
-pub fn image_actions(path: &Path, bottom_inset: f32, dark: bool) -> El {
+pub fn image_actions(image: &InputImage, bottom_inset: f32, dark: bool) -> El {
     let kit = Kit::neutral(dark);
-    let target = path.to_path_buf();
+    let source = image.path.clone();
+    let file_name = image
+        .path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or_default()
+        .to_string();
+    let extension = image
+        .path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .unwrap_or_default()
+        .to_string();
+    let download = IconButton::new(&DOWNLOAD)
+        .variant(IconButtonVariant::Ghost)
+        .side(32.0)
+        .help("Download image")
+        .disabled(!image.can_download())
+        .on_press(move |_: &mut State, tx: &mut Tx| {
+            let options = FileDialogOptions {
+                title: "Save image".into(),
+                file_name: Some(file_name.clone()),
+                ..FileDialogOptions::new()
+            }
+            .filter(
+                format!("{} image", extension.to_uppercase()),
+                &[extension.as_str()],
+            );
+            let source = source.clone();
+            tx.save_file(options, move |state: &mut State, result, _| match result {
+                Ok(Some(destination)) => state.save_output(&source, &destination),
+                Ok(None) => {}
+                Err(error) => state.set_save_result(&source, Err(error.0)),
+            });
+        })
+        .build(&kit);
+    let target = image.path.clone();
     let trash = IconButton::new(&TRASH)
         .variant(IconButtonVariant::GhostDanger)
         .side(32.0)
@@ -30,7 +75,7 @@ pub fn image_actions(path: &Path, bottom_inset: f32, dark: bool) -> El {
         })
         .build(&kit);
     row()
-        .key(format!("actions:{}", path.display()))
+        .key(format!("actions:{}", image.path.display()))
         .pin(None, Some(0.0), Some(0.0), Some(bottom_inset))
         .pl(24.0)
         .pr(12.0)
@@ -38,5 +83,6 @@ pub fn image_actions(path: &Path, bottom_inset: f32, dark: bool) -> El {
         .transition(Transition::none())
         .group_opacity(0.0, 1.0)
         .linear_gradient(FRAC_PI_2, [(0.0, kit.c.page.alpha(0.0)), (0.5, kit.c.page)])
+        .child(download)
         .child(trash)
 }

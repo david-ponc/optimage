@@ -43,6 +43,7 @@ pub struct InputImage {
     pub revealed: bool,
     pub status: ProcessingStatus,
     pub output: Option<ProcessedOutput>,
+    pub save_error: Option<String>,
 }
 
 impl InputImage {
@@ -113,6 +114,7 @@ impl State {
                     revealed: false,
                     status: ProcessingStatus::Pending,
                     output: None,
+                    save_error: None,
                 });
             }
         }
@@ -167,6 +169,27 @@ impl State {
             }
         }
         !paths.is_empty()
+    }
+
+    pub fn save_output(&mut self, source: &Path, destination: &Path) {
+        let result = self
+            .images
+            .iter()
+            .find(|image| image.path == source)
+            .and_then(|image| image.output.as_ref())
+            .ok_or_else(|| "la imagen no tiene resultado".to_string())
+            .and_then(|output| {
+                std::fs::write(destination, &output.bytes).map_err(|error| error.to_string())
+            });
+        self.set_save_result(source, result);
+    }
+
+    pub fn set_save_result(&mut self, source: &Path, result: Result<(), String>) {
+        if let Some(image) = self.images.iter_mut().find(|image| image.path == source) {
+            image.save_error = result
+                .err()
+                .map(|error| format!("No se pudo guardar: {error}"));
+        }
     }
 
     pub fn receive_results(&mut self) -> bool {
@@ -281,6 +304,7 @@ mod tests {
             revealed: false,
             status: ProcessingStatus::Pending,
             output: None,
+            save_error: None,
         }
     }
 
@@ -702,6 +726,67 @@ mod tests {
 
         assert_eq!(state.images[0].status, ProcessingStatus::Pending);
         assert!(state.images[0].output.is_none());
+    }
+
+    fn done_image_with_bytes(state: &mut State, name: &str, bytes: &[u8]) {
+        state.add_images([PathBuf::from(name)]);
+        state.images[0].complete(ProcessedOutput {
+            bytes: bytes.to_vec(),
+            final_size_bytes: bytes.len() as u64,
+        });
+    }
+
+    #[test]
+    fn saving_writes_the_processed_bytes_to_the_chosen_path() {
+        let destination = std::env::temp_dir().join("optimage-state-saved.png");
+        let mut state = State::default();
+        done_image_with_bytes(&mut state, "optimage-save-source.png", &[1, 2, 3]);
+
+        state.save_output(Path::new("optimage-save-source.png"), &destination);
+
+        assert_eq!(std::fs::read(&destination).unwrap(), [1, 2, 3]);
+        assert!(state.images[0].save_error.is_none());
+        assert_eq!(state.images[0].status, ProcessingStatus::Done);
+        std::fs::remove_file(destination).unwrap();
+    }
+
+    #[test]
+    fn a_failed_write_keeps_the_processing_status_and_reports_the_error() {
+        let destination = std::env::temp_dir()
+            .join("optimage-missing-dir")
+            .join("saved.png");
+        let mut state = State::default();
+        done_image_with_bytes(&mut state, "optimage-save-source.png", &[1, 2, 3]);
+
+        state.save_output(Path::new("optimage-save-source.png"), &destination);
+
+        assert!(state.images[0].save_error.is_some());
+        assert_eq!(state.images[0].status, ProcessingStatus::Done);
+        assert!(state.images[0].can_download());
+    }
+
+    #[test]
+    fn saving_an_image_without_output_reports_the_error() {
+        let mut state = State::default();
+        state.add_images([PathBuf::from("optimage-save-source.png")]);
+
+        state.save_output(
+            Path::new("optimage-save-source.png"),
+            &std::env::temp_dir().join("optimage-never-written.png"),
+        );
+
+        assert!(state.images[0].save_error.is_some());
+    }
+
+    #[test]
+    fn a_successful_save_clears_the_previous_error() {
+        let mut state = State::default();
+        state.add_images([PathBuf::from("a.png")]);
+        state.set_save_result(Path::new("a.png"), Err("disco lleno".to_string()));
+
+        state.set_save_result(Path::new("a.png"), Ok(()));
+
+        assert!(state.images[0].save_error.is_none());
     }
 
     #[test]
