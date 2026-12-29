@@ -7,7 +7,7 @@ use rune::{
 use rune_kit_core::{Kit, RollingText};
 
 use crate::state::{InputImage, format_size, summarize_images};
-use crate::ui::badge::badge;
+use crate::ui::badge::{badge, status_indicator};
 use crate::ui::image_actions::image_actions;
 
 static IMAGE: Icon = Icon {
@@ -87,6 +87,37 @@ fn thumbnail(image: &InputImage, dark: bool) -> El {
     }
 }
 
+fn size_line(image: &InputImage, dark: bool) -> El {
+    let t = tok::theme(dark);
+    let kit = Kit::neutral(dark);
+    let size = |bytes: u64| {
+        text(format_size(bytes))
+            .font(type_::BODY.features("'tnum' 1"))
+            .color(t.text_secondary)
+    };
+    let initial = size(image.size_bytes);
+    let (Some(output), Some(percent)) = (&image.output, image.reduction_percent()) else {
+        return initial;
+    };
+    let delta = if image.is_regression() {
+        text(format!("+{} %", percent.abs().round()))
+            .font(type_::BODY.features("'tnum' 1"))
+            .color(kit.c.danger.icon)
+            .help("El archivo procesado pesa más que el original; no es lo mejor")
+    } else {
+        text(format!("\u{2212}{} %", percent.round()))
+            .font(type_::BODY.features("'tnum' 1"))
+            .color(kit.c.success.icon)
+    };
+    row()
+        .gap(6.0)
+        .center_y()
+        .child(initial)
+        .child(text("\u{2192}").font(type_::BODY).color(t.text_secondary))
+        .child(size(output.final_size_bytes))
+        .child(delta)
+}
+
 fn image_row(image: &InputImage, separated: bool, delay: f32, dark: bool) -> El {
     let t = tok::theme(dark);
     let name = image
@@ -110,7 +141,8 @@ fn image_row(image: &InputImage, separated: bool, delay: f32, dark: bool) -> El 
         .gap(8.0)
         .center_y()
         .child(text(name).font(type_::LABEL).color(t.text).truncate_fade())
-        .child(badge(&extension, dark));
+        .child(badge(&extension, dark))
+        .child(status_indicator(&image.status, dark));
     let row = row()
         .key(image.path.display().to_string())
         .w_full()
@@ -137,11 +169,7 @@ fn image_row(image: &InputImage, separated: bool, delay: f32, dark: bool) -> El 
                         .color(t.text_secondary)
                         .truncate_fade(),
                 )
-                .child(
-                    text(format_size(image.size_bytes))
-                        .font(type_::BODY.features("'tnum' 1"))
-                        .color(t.text_secondary),
-                ),
+                .child(size_line(image, dark)),
         );
     let row = row.child(image_actions(
         &image.path,
