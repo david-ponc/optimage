@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod jobs;
 mod processing;
 mod settings;
 mod state;
@@ -38,7 +39,8 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
         }
         .filter("Images", IMAGE_EXTENSIONS);
         tx.open_files(options, |state: &mut State, result, _| {
-            state.add_picked_files(result)
+            state.add_picked_files(result);
+            state.start_pending();
         });
     };
     let dropzone = dropzone(state.drop_hovered, choose, dark)
@@ -46,6 +48,7 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
         .on_drop_files(|state: &mut State, paths, _| {
             state.drop_hovered = false;
             state.add_image_files(paths);
+            state.start_pending();
         });
     let input_images = section("Input images", None, dropzone, dark);
     let settings = settings_section(&state.settings, cx.window_size().0 - 2.0 * PADDING, dark);
@@ -75,7 +78,15 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
 
 fn main() {
     let mut spec = AppSpec::<State>::new("Optimage", (460.0, 960.0), State::default, view);
-    spec.setup = Some(|state, waker| state.thumbnails = Some(ImageCache::new(waker)));
-    spec.poll = Some(|state, _, _| state.reveal_ready_thumbnails());
+    spec.setup = Some(|state, waker| {
+        state.jobs.set_waker(waker.clone());
+        state.thumbnails = Some(ImageCache::new(waker));
+    });
+    spec.poll = Some(|state, _, _| {
+        let finished = state.receive_results();
+        let started = state.start_pending();
+        let revealed = state.reveal_ready_thumbnails();
+        finished | started | revealed
+    });
     App::new(spec).titlebar(Titlebar::new(HEIGHT)).run();
 }

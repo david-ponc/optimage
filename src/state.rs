@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use rune::{Image, ImageCache};
 
+use crate::jobs::{JobResult, Jobs};
 use crate::settings::{OptimizationLevel, OutputFormat, ProcessingSettings};
 
 pub const IMAGE_EXTENSIONS: &[&str] = &[
@@ -18,6 +19,7 @@ pub struct State {
     pub drop_hovered: bool,
     pub thumbnails: Option<ImageCache>,
     pub settings: ProcessingSettings,
+    pub jobs: Jobs,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -137,6 +139,58 @@ impl State {
     pub fn set_optimization_level(&mut self, level: OptimizationLevel) {
         self.settings.optimization_level = level;
     }
+
+    pub fn take_pending(&mut self) -> Vec<PathBuf> {
+        let slots = self.jobs.limit.saturating_sub(self.jobs.running);
+        let paths: Vec<PathBuf> = self
+            .images
+            .iter_mut()
+            .filter(|image| image.status == ProcessingStatus::Pending)
+            .take(slots)
+            .map(|image| {
+                image.start_processing();
+                image.path.clone()
+            })
+            .collect();
+        self.jobs.running += paths.len();
+        paths
+    }
+
+    pub fn start_pending(&mut self) -> bool {
+        let paths = self.take_pending();
+        for path in &paths {
+            if let Err(error) = self.jobs.spawn(path.clone()) {
+                self.apply_result(JobResult {
+                    path: path.clone(),
+                    result: Err(format!("no se pudo iniciar el procesamiento: {error}")),
+                });
+            }
+        }
+        !paths.is_empty()
+    }
+
+    pub fn receive_results(&mut self) -> bool {
+        let mut changed = false;
+        while let Some(job) = self.jobs.try_recv() {
+            changed |= self.apply_result(job);
+        }
+        changed
+    }
+
+    pub fn apply_result(&mut self, job: JobResult) -> bool {
+        self.jobs.running = self.jobs.running.saturating_sub(1);
+        let Some(image) = self.images.iter_mut().find(|image| image.path == job.path) else {
+            return false;
+        };
+        if image.status != ProcessingStatus::Processing {
+            return false;
+        }
+        match job.result {
+            Ok(output) => image.complete(output),
+            Err(reason) => image.fail(reason),
+        }
+        true
+    }
 }
 
 fn file_size(path: &Path) -> u64 {
@@ -208,6 +262,7 @@ mod tests {
         InputImage, ProcessedOutput, ProcessingStatus, State, format_size, is_image_path,
         size_parts, summarize_images,
     };
+    use crate::jobs::{JobResult, Jobs};
     use crate::settings::{OptimizationLevel, OutputFormat, ProcessingSettings};
 
     fn paths(state: &State) -> Vec<PathBuf> {
@@ -563,6 +618,90 @@ mod tests {
         assert_eq!(image.reduction_percent(), Some(-50.0));
         assert!(image.is_regression());
         assert!(image.can_download());
+    }
+
+    fn queue_of(limit: usize, count: usize) -> State {
+        let mut state = State {
+            jobs: Jobs::with_limit(limit),
+            ..State::default()
+        };
+        state.add_images((0..count).map(|index| PathBuf::from(format!("img-{index}.png"))));
+        state
+    }
+
+    fn done(path: &str) -> JobResult {
+        JobResult {
+            path: PathBuf::from(path),
+            result: Ok(output(500)),
+        }
+    }
+
+    #[test]
+    fn takes_pending_images_up_to_the_concurrency_limit() {
+        let mut state = queue_of(2, 5);
+
+        let started = state.take_pending();
+
+        assert_eq!(
+            started,
+            [PathBuf::from("img-0.png"), PathBuf::from("img-1.png")]
+        );
+        assert_eq!(state.images[0].status, ProcessingStatus::Processing);
+        assert_eq!(state.images[2].status, ProcessingStatus::Pending);
+        assert!(state.take_pending().is_empty());
+    }
+
+    #[test]
+    fn a_finished_job_frees_a_slot_for_the_next_pending_image() {
+        let mut state = queue_of(2, 3);
+        state.take_pending();
+
+        assert!(state.apply_result(done("img-0.png")));
+
+        assert_eq!(state.images[0].status, ProcessingStatus::Done);
+        assert_eq!(state.take_pending(), [PathBuf::from("img-2.png")]);
+    }
+
+    #[test]
+    fn a_failed_job_marks_the_image_as_failed_and_frees_its_slot() {
+        let mut state = queue_of(1, 2);
+        state.take_pending();
+
+        state.apply_result(JobResult {
+            path: PathBuf::from("img-0.png"),
+            result: Err("PNG inválido".to_string()),
+        });
+
+        assert_eq!(
+            state.images[0].status,
+            ProcessingStatus::Failed("PNG inválido".to_string())
+        );
+        assert_eq!(state.take_pending(), [PathBuf::from("img-1.png")]);
+    }
+
+    #[test]
+    fn the_result_of_a_removed_image_is_discarded() {
+        let mut state = queue_of(1, 1);
+        state.take_pending();
+        state.remove_image(Path::new("img-0.png"));
+
+        assert!(!state.apply_result(done("img-0.png")));
+
+        assert!(state.images.is_empty());
+        assert_eq!(state.jobs.running, 0);
+    }
+
+    #[test]
+    fn a_result_does_not_overwrite_an_image_re_added_while_it_was_processing() {
+        let mut state = queue_of(1, 1);
+        state.take_pending();
+        state.remove_image(Path::new("img-0.png"));
+        state.add_images([PathBuf::from("img-0.png")]);
+
+        assert!(!state.apply_result(done("img-0.png")));
+
+        assert_eq!(state.images[0].status, ProcessingStatus::Pending);
+        assert!(state.images[0].output.is_none());
     }
 
     #[test]
