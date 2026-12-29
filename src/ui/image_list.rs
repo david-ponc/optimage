@@ -40,6 +40,9 @@ pub fn summary(images: &[InputImage], dark: bool) -> Option<El> {
 }
 
 pub fn image_list(images: &[InputImage], dark: bool) -> El {
+    if images.is_empty() {
+        return empty_list(dark);
+    }
     let last = images.len().saturating_sub(1);
     let stagger = Stagger::new(0.05);
     images.iter().enumerate().fold(
@@ -54,6 +57,20 @@ pub fn image_list(images: &[InputImage], dark: bool) -> El {
             list.child(image_row(image, index < last, delay, dark))
         },
     )
+}
+
+fn empty_list(dark: bool) -> El {
+    let t = tok::theme(dark);
+    col()
+        .w_full()
+        .grow(1.0)
+        .justify_center()
+        .items_center()
+        .child(
+            text("Drop images anywhere, or use Add images.")
+                .font(type_::BODY)
+                .color(t.text_secondary),
+        )
 }
 
 fn thumbnail(image: &InputImage, dark: bool) -> El {
@@ -103,7 +120,7 @@ fn size_line(image: &InputImage, dark: bool) -> El {
         text(format!("+{} %", percent.abs().round()))
             .font(type_::BODY.features("'tnum' 1"))
             .color(kit.c.danger.icon)
-            .help("El archivo procesado pesa más que el original; no es lo mejor")
+            .help("El archivo procesado pesa m├ís que el original; no es lo mejor")
     } else {
         text(format!("\u{2212}{} %", percent.round()))
             .font(type_::BODY.features("'tnum' 1"))

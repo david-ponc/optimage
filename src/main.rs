@@ -9,7 +9,8 @@ mod ui;
 use rune::tok;
 use rune::{App, AppSpec, Cx, El, FileDialogOptions, ImageCache, Titlebar, Tx, col, el, row, text};
 use state::{IMAGE_EXTENSIONS, State};
-use ui::dropzone::{drop_overlay, dropzone};
+use ui::dropzone::{drop_overlay, import_button};
+use ui::section::section_header;
 use ui::image_list::{image_list, summary};
 use ui::section::section;
 use ui::settings::settings_section;
@@ -34,7 +35,7 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
         .child(el().grow(1.0));
     let choose = |_: &mut State, tx: &mut Tx| {
         let options = FileDialogOptions {
-            title: "Choose images".into(),
+            title: "Add images".into(),
             ..FileDialogOptions::new()
         }
         .filter("Images", IMAGE_EXTENSIONS);
@@ -43,8 +44,7 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
             state.start_pending();
         });
     };
-    let dropzone = dropzone(choose, dark);
-    let input_images = section("Input images", None, dropzone, dark);
+    let input_images = section_header("Input images", Some(import_button(choose, dark)), dark);
     let settings = settings_section(&state.settings, cx.window_size().0 - 2.0 * PADDING, dark);
     let selected_images = section(
         "Selected images",
