@@ -9,7 +9,7 @@ mod ui;
 use rune::tok;
 use rune::{App, AppSpec, Cx, El, FileDialogOptions, ImageCache, Titlebar, Tx, col, el, row, text};
 use state::{IMAGE_EXTENSIONS, State};
-use ui::dropzone::dropzone;
+use ui::dropzone::{drop_overlay, dropzone};
 use ui::image_list::{image_list, summary};
 use ui::section::section;
 use ui::settings::settings_section;
@@ -43,13 +43,7 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
             state.start_pending();
         });
     };
-    let dropzone = dropzone(state.drop_hovered, choose, dark)
-        .on_drop_hover(|state: &mut State, hovered, _| state.drop_hovered = hovered)
-        .on_drop_files(|state: &mut State, paths, _| {
-            state.drop_hovered = false;
-            state.add_image_files(paths);
-            state.start_pending();
-        });
+    let dropzone = dropzone(choose, dark);
     let input_images = section("Input images", None, dropzone, dark);
     let settings = settings_section(&state.settings, cx.window_size().0 - 2.0 * PADDING, dark);
     let selected_images = section(
@@ -72,8 +66,15 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
         .w_full()
         .h_full()
         .fill(t.bg)
+        .on_drop_hover(|state: &mut State, hovered, _| state.drop_hovered = hovered)
+        .on_drop_files(|state: &mut State, paths, _| {
+            state.drop_hovered = false;
+            state.add_image_files(paths);
+            state.start_pending();
+        })
         .child(titlebar)
         .child(content)
+        .children(state.drop_hovered.then(|| drop_overlay(dark)))
 }
 
 fn main() {

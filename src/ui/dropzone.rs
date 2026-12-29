@@ -12,11 +12,7 @@ static UPLOAD: Icon = Icon {
     ),
 };
 
-pub fn dropzone<S: 'static>(
-    hovered: bool,
-    on_choose: impl Fn(&mut S, &mut Tx) + 'static,
-    dark: bool,
-) -> El {
+pub fn dropzone<S: 'static>(on_choose: impl Fn(&mut S, &mut Tx) + 'static, dark: bool) -> El {
     let kit = Kit::neutral(dark);
     let c = &kit.c;
     let choose = Button::new("Choose images")
@@ -24,19 +20,14 @@ pub fn dropzone<S: 'static>(
         .control_size(ControlSize::Large)
         .on_press(on_choose)
         .build(&kit);
-    let (fill, border) = if hovered {
-        (c.surface_raised_hover, c.border_strong)
-    } else {
-        (c.surface_raised, c.border_muted)
-    };
     col()
         .key("dropzone")
         .w_full()
         .min_h(160.0)
         .padding(20.0)
         .radius(12.0)
-        .fill(fill)
-        .border(1.0, border)
+        .fill(c.surface_raised)
+        .border(1.0, c.border_muted)
         .border_dash(6.0, 4.0)
         .justify_center()
         .items_center()
@@ -54,4 +45,31 @@ pub fn dropzone<S: 'static>(
                 ),
         )
         .child(choose)
+}
+
+pub fn drop_overlay(dark: bool) -> El {
+    let kit = Kit::neutral(dark);
+    let c = &kit.c;
+    col()
+        .key("drop-overlay")
+        .absolute(0.0, 0.0)
+        .w_full()
+        .h_full()
+        .backdrop_blur(8.0)
+        .fill(c.surface_raised.alpha(0.7))
+        .justify_center()
+        .items_center()
+        .gap(16.0)
+        .child(icon(&UPLOAD, 32.0).color(c.icon_muted))
+        .child(
+            col()
+                .gap(4.0)
+                .items_center()
+                .child(text("Drop images here").font(type_::TITLE).color(c.text_base))
+                .child(
+                    text("Any image format. Other files are ignored.")
+                        .font(type_::BODY)
+                        .color(c.text_muted),
+                ),
+        )
 }
