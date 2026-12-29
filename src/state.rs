@@ -2,6 +2,8 @@ use std::path::{Path, PathBuf};
 
 use rune::{Image, ImageCache};
 
+use crate::settings::{OptimizationLevel, OutputFormat, ProcessingSettings};
+
 pub const IMAGE_EXTENSIONS: &[&str] = &[
     "avif", "bmp", "dds", "exr", "gif", "hdr", "heic", "heif", "ico", "jpeg", "jpg", "jpe", "pam",
     "pbm", "pgm", "png", "pnm", "ppm", "qoi", "svg", "tga", "tif", "tiff", "webp",
@@ -15,6 +17,21 @@ pub struct State {
     pub images: Vec<InputImage>,
     pub drop_hovered: bool,
     pub thumbnails: Option<ImageCache>,
+    pub settings: ProcessingSettings,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ProcessingStatus {
+    Pending,
+    Processing,
+    Done,
+    Failed(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProcessedOutput {
+    pub bytes: Vec<u8>,
+    pub final_size_bytes: u64,
 }
 
 pub struct InputImage {
@@ -22,6 +39,8 @@ pub struct InputImage {
     pub size_bytes: u64,
     pub thumbnail: Option<Image>,
     pub revealed: bool,
+    pub status: ProcessingStatus,
+    pub output: Option<ProcessedOutput>,
 }
 
 impl InputImage {
@@ -29,6 +48,39 @@ impl InputImage {
         self.thumbnail
             .as_ref()
             .filter(|thumbnail| thumbnail.is_ready() && thumbnail.error().is_none())
+    }
+
+    pub fn start_processing(&mut self) {
+        self.status = ProcessingStatus::Processing;
+    }
+
+    pub fn complete(&mut self, output: ProcessedOutput) {
+        self.status = ProcessingStatus::Done;
+        self.output = Some(output);
+    }
+
+    pub fn fail(&mut self, reason: String) {
+        self.status = ProcessingStatus::Failed(reason);
+        self.output = None;
+    }
+
+    pub fn can_download(&self) -> bool {
+        self.status == ProcessingStatus::Done
+    }
+
+    pub fn reduction_percent(&self) -> Option<f64> {
+        let output = self.output.as_ref()?;
+        if self.size_bytes == 0 {
+            return None;
+        }
+        let initial = self.size_bytes as f64;
+        let final_size = output.final_size_bytes as f64;
+        Some((initial - final_size) / initial * 100.0)
+    }
+
+    pub fn is_regression(&self) -> bool {
+        self.reduction_percent()
+            .is_some_and(|percent| percent < 0.0)
     }
 }
 
@@ -57,6 +109,8 @@ impl State {
                     size_bytes,
                     thumbnail,
                     revealed: false,
+                    status: ProcessingStatus::Pending,
+                    output: None,
                 });
             }
         }
@@ -74,6 +128,14 @@ impl State {
 
     pub fn remove_image(&mut self, path: &Path) {
         self.images.retain(|image| image.path != path);
+    }
+
+    pub fn set_output_format(&mut self, format: OutputFormat) {
+        self.settings.output_format = format;
+    }
+
+    pub fn set_optimization_level(&mut self, level: OptimizationLevel) {
+        self.settings.optimization_level = level;
     }
 }
 
@@ -142,7 +204,11 @@ mod tests {
 
     use rune::ImageCache;
 
-    use super::{InputImage, State, format_size, is_image_path, size_parts, summarize_images};
+    use super::{
+        InputImage, ProcessedOutput, ProcessingStatus, State, format_size, is_image_path,
+        size_parts, summarize_images,
+    };
+    use crate::settings::{OptimizationLevel, OutputFormat, ProcessingSettings};
 
     fn paths(state: &State) -> Vec<PathBuf> {
         state
@@ -158,6 +224,15 @@ mod tests {
             size_bytes,
             thumbnail: None,
             revealed: false,
+            status: ProcessingStatus::Pending,
+            output: None,
+        }
+    }
+
+    fn output(final_size_bytes: u64) -> ProcessedOutput {
+        ProcessedOutput {
+            bytes: Vec::new(),
+            final_size_bytes,
         }
     }
 
@@ -185,6 +260,39 @@ mod tests {
             paths(&state),
             [PathBuf::from("a.png"), PathBuf::from("b.jpg")]
         );
+    }
+
+    #[test]
+    fn starts_with_default_processing_settings() {
+        let state = State::default();
+
+        assert_eq!(state.settings, ProcessingSettings::default());
+    }
+
+    #[test]
+    fn updates_output_format_and_keeps_the_level() {
+        let mut state = State::default();
+
+        state.set_output_format(OutputFormat::Jpeg);
+
+        assert_eq!(state.settings.output_format, OutputFormat::Jpeg);
+        assert_eq!(
+            state.settings.optimization_level,
+            OptimizationLevel::Balanced
+        );
+    }
+
+    #[test]
+    fn updates_optimization_level_and_keeps_the_format() {
+        let mut state = State::default();
+
+        state.set_optimization_level(OptimizationLevel::MaxQuality);
+
+        assert_eq!(
+            state.settings.optimization_level,
+            OptimizationLevel::MaxQuality
+        );
+        assert_eq!(state.settings.output_format, OutputFormat::Original);
     }
 
     #[test]
@@ -373,6 +481,88 @@ mod tests {
         assert_eq!(summary.total_bytes, 4608);
         assert_eq!(summary.noun(), "images");
         assert_eq!(summary.size(), ("4.5".to_string(), "KB"));
+    }
+
+    #[test]
+    fn new_images_start_pending_without_output() {
+        let mut state = State::default();
+
+        state.add_images([PathBuf::from("optimage-missing-file.png")]);
+
+        assert_eq!(state.images[0].status, ProcessingStatus::Pending);
+        assert!(state.images[0].output.is_none());
+        assert!(!state.images[0].can_download());
+    }
+
+    #[test]
+    fn processing_moves_from_pending_to_done() {
+        let mut image = image(1000);
+
+        image.start_processing();
+        assert_eq!(image.status, ProcessingStatus::Processing);
+        assert!(!image.can_download());
+
+        image.complete(output(600));
+        assert_eq!(image.status, ProcessingStatus::Done);
+        assert_eq!(image.output, Some(output(600)));
+        assert!(image.can_download());
+    }
+
+    #[test]
+    fn failed_processing_keeps_the_reason_and_drops_output() {
+        let mut image = image(1000);
+        image.complete(output(600));
+
+        image.fail("formato no optimizable".to_string());
+
+        assert_eq!(
+            image.status,
+            ProcessingStatus::Failed("formato no optimizable".to_string())
+        );
+        assert!(image.output.is_none());
+        assert!(!image.can_download());
+    }
+
+    #[test]
+    fn reduction_percent_is_relative_to_the_original_size() {
+        let mut image = image(1000);
+        image.complete(output(250));
+
+        assert_eq!(image.reduction_percent(), Some(75.0));
+        assert!(!image.is_regression());
+    }
+
+    #[test]
+    fn reduction_percent_is_none_without_output() {
+        assert_eq!(image(1000).reduction_percent(), None);
+    }
+
+    #[test]
+    fn reduction_percent_is_none_when_the_original_is_empty() {
+        let mut image = image(0);
+        image.complete(output(100));
+
+        assert_eq!(image.reduction_percent(), None);
+        assert!(!image.is_regression());
+    }
+
+    #[test]
+    fn reduction_percent_is_zero_when_the_size_does_not_change() {
+        let mut image = image(1000);
+        image.complete(output(1000));
+
+        assert_eq!(image.reduction_percent(), Some(0.0));
+        assert!(!image.is_regression());
+    }
+
+    #[test]
+    fn reduction_percent_is_negative_when_the_file_grows() {
+        let mut image = image(1000);
+        image.complete(output(1500));
+
+        assert_eq!(image.reduction_percent(), Some(-50.0));
+        assert!(image.is_regression());
+        assert!(image.can_download());
     }
 
     #[test]
