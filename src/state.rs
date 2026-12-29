@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use rune::{Image, ImageCache};
 
 use crate::jobs::{JobResult, Jobs};
+use crate::locale::{Language, detect_language};
 use crate::settings::{OptimizationLevel, OutputFormat, ProcessingSettings};
 
 pub const IMAGE_EXTENSIONS: &[&str] = &[
@@ -13,7 +14,6 @@ pub const IMAGE_EXTENSIONS: &[&str] = &[
 const THUMBNAIL_PT: f32 = 40.0;
 const THUMBNAIL_SCALE: f32 = 2.0;
 
-#[derive(Default)]
 pub struct State {
     pub images: Vec<InputImage>,
     pub drop_hovered: bool,
@@ -21,6 +21,22 @@ pub struct State {
     pub settings: ProcessingSettings,
     pub settings_generation: u64,
     pub jobs: Jobs,
+    #[allow(dead_code)]
+    pub language: Language,
+}
+
+impl Default for State {
+    fn default() -> Self {
+        Self {
+            images: Vec::new(),
+            drop_hovered: false,
+            thumbnails: None,
+            settings: ProcessingSettings::default(),
+            settings_generation: 0,
+            jobs: Jobs::default(),
+            language: detect_language(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -369,6 +385,13 @@ mod tests {
         let path = std::env::temp_dir().join(format!("optimage-state-{name}"));
         std::fs::write(&path, contents).unwrap();
         path
+    }
+
+    #[test]
+    fn starts_with_detected_language() {
+        let state = State::default();
+
+        assert_eq!(state.language, crate::locale::detect_language());
     }
 
     #[test]

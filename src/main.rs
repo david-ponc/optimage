@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod jobs;
+mod locale;
 mod processing;
 mod settings;
 mod state;
