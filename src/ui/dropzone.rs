@@ -12,8 +12,12 @@ static UPLOAD: Icon = Icon {
     ),
 };
 
-pub fn dropzone<S: 'static>(hovered: bool, on_choose: impl Fn(&mut S, &mut Tx) + 'static) -> El {
-    let kit = Kit::neutral(true);
+pub fn dropzone<S: 'static>(
+    hovered: bool,
+    on_choose: impl Fn(&mut S, &mut Tx) + 'static,
+    dark: bool,
+) -> El {
+    let kit = Kit::neutral(dark);
     let c = &kit.c;
     let choose = Button::new("Choose images")
         .variant(ButtonVariant::Contrast)

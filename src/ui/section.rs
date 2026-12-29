@@ -1,8 +1,8 @@
 use rune::tok::type_;
 use rune::{El, col, el, row, text, tok};
 
-pub fn section(title: &'static str, trailing: Option<El>, content: El) -> El {
-    let t = tok::theme(true);
+pub fn section(title: &'static str, trailing: Option<El>, content: El, dark: bool) -> El {
+    let t = tok::theme(dark);
     let header = row()
         .w_full()
         .gap(8.0)

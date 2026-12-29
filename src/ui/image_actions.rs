@@ -17,8 +17,8 @@ static TRASH: Icon = Icon {
     ),
 };
 
-pub fn image_actions(path: &Path, bottom_inset: f32) -> El {
-    let kit = Kit::neutral(true);
+pub fn image_actions(path: &Path, bottom_inset: f32, dark: bool) -> El {
+    let kit = Kit::neutral(dark);
     let target = path.to_path_buf();
     let trash = IconButton::new(&TRASH)
         .variant(IconButtonVariant::GhostDanger)

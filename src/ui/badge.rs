@@ -1,8 +1,8 @@
 use rune::tok::type_;
 use rune::{El, row, text, tok};
 
-pub fn badge(label: &str) -> El {
-    let t = tok::theme(true);
+pub fn badge(label: &str, dark: bool) -> El {
+    let t = tok::theme(dark);
     row()
         .h(18.0)
         .px(6.0)

@@ -13,7 +13,8 @@ use ui::section::section;
 const HEIGHT: f32 = 32.0;
 
 fn view(state: &State, cx: &mut Cx<State>) -> El {
-    let t = tok::theme(true);
+    let dark = cx.system_dark();
+    let t = tok::theme(dark);
     let insets = cx.chrome_insets();
     let titlebar = row()
         .key("titlebar")
@@ -36,17 +37,18 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
             state.add_picked_files(result)
         });
     };
-    let dropzone = dropzone(state.drop_hovered, choose)
+    let dropzone = dropzone(state.drop_hovered, choose, dark)
         .on_drop_hover(|state: &mut State, hovered, _| state.drop_hovered = hovered)
         .on_drop_files(|state: &mut State, paths, _| {
             state.drop_hovered = false;
             state.add_image_files(paths);
         });
-    let input_images = section("Input images", None, dropzone);
+    let input_images = section("Input images", None, dropzone, dark);
     let selected_images = section(
         "Selected images",
-        summary(&state.images),
-        image_list(&state.images),
+        summary(&state.images, dark),
+        image_list(&state.images, dark),
+        dark,
     )
     .grow(1.0)
     .min_h(0.0);

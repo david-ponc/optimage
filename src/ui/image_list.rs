@@ -22,8 +22,8 @@ static IMAGE: Icon = Icon {
 
 const STAGGERED_ROWS: usize = 12;
 
-pub fn summary(images: &[InputImage]) -> Option<El> {
-    let t = tok::theme(true);
+pub fn summary(images: &[InputImage], dark: bool) -> Option<El> {
+    let t = tok::theme(dark);
     let summary = summarize_images(images)?;
     let (size_value, size_unit) = summary.size();
     let label = format!(
@@ -35,11 +35,11 @@ pub fn summary(images: &[InputImage]) -> Option<El> {
         RollingText::new("images-summary", label)
             .font(type_::BODY.features("'tnum' 1"))
             .color(t.text_secondary)
-            .build(&Kit::neutral(true)),
+            .build(&Kit::neutral(dark)),
     )
 }
 
-pub fn image_list(images: &[InputImage]) -> El {
+pub fn image_list(images: &[InputImage], dark: bool) -> El {
     let last = images.len().saturating_sub(1);
     let stagger = Stagger::new(0.05);
     images.iter().enumerate().fold(
@@ -51,13 +51,13 @@ pub fn image_list(images: &[InputImage]) -> El {
             .scroll_edge_fade(24.0),
         |list, (index, image)| {
             let delay = stagger.delay(index.min(STAGGERED_ROWS), images.len());
-            list.child(image_row(image, index < last, delay))
+            list.child(image_row(image, index < last, delay, dark))
         },
     )
 }
 
-fn thumbnail(image: &InputImage) -> El {
-    let t = tok::theme(true);
+fn thumbnail(image: &InputImage, dark: bool) -> El {
+    let t = tok::theme(dark);
     let fade = Curve::tween(0.2, Easing::EASE_OUT);
     let placeholder_opacity = if image.revealed { 0.0 } else { 1.0 };
     let frame = col()
@@ -87,8 +87,8 @@ fn thumbnail(image: &InputImage) -> El {
     }
 }
 
-fn image_row(image: &InputImage, separated: bool, delay: f32) -> El {
-    let t = tok::theme(true);
+fn image_row(image: &InputImage, separated: bool, delay: f32, dark: bool) -> El {
+    let t = tok::theme(dark);
     let name = image
         .path
         .file_name()
@@ -110,7 +110,7 @@ fn image_row(image: &InputImage, separated: bool, delay: f32) -> El {
         .gap(8.0)
         .center_y()
         .child(text(name).font(type_::LABEL).color(t.text).truncate_fade())
-        .child(badge(&extension));
+        .child(badge(&extension, dark));
     let row = row()
         .key(image.path.display().to_string())
         .w_full()
@@ -124,7 +124,7 @@ fn image_row(image: &InputImage, separated: bool, delay: f32) -> El {
         ))
         .enter_delay(delay)
         .hover_group_focus()
-        .child(thumbnail(image))
+        .child(thumbnail(image, dark))
         .child(
             col()
                 .grow(1.0)
@@ -146,6 +146,7 @@ fn image_row(image: &InputImage, separated: bool, delay: f32) -> El {
     let row = row.child(image_actions(
         &image.path,
         if separated { 1.0 } else { 0.0 },
+        dark,
     ));
     if separated {
         row.border_sides([0.0, 0.0, 1.0, 0.0], t.separator.alpha(0.1))
