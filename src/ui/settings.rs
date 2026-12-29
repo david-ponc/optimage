@@ -43,6 +43,7 @@ pub fn settings_section(
         .control_size(ControlSize::ExtraLarge)
         .disabled(outdated_count == 0)
         .rolling("reprocess-count")
+        .help(reprocess_help(outdated_count))
         .on_press(|state: &mut State, _: &mut Tx| {
             state.reprocess_outdated();
         })
@@ -55,9 +56,30 @@ pub fn settings_section(
             .gap(16.0)
             .child(field("Formato de salida", format, dark))
             .child(field("Nivel de optimización", level, dark))
+            .children(outdated_hint(outdated_count).map(|hint| {
+                text(hint)
+                    .font(type_::BODY)
+                    .color(tok::theme(dark).text_secondary)
+            }))
             .child(reprocess),
         dark,
     )
+}
+
+fn reprocess_help(outdated_count: usize) -> &'static str {
+    if outdated_count == 0 {
+        "No hay imágenes que reprocesar"
+    } else {
+        "Aplica la configuración actual a las imágenes procesadas"
+    }
+}
+
+pub fn outdated_hint(outdated_count: usize) -> Option<String> {
+    match outdated_count {
+        0 => None,
+        1 => Some("1 imagen usa una configuración anterior".to_string()),
+        count => Some(format!("{count} imágenes usan una configuración anterior")),
+    }
 }
 
 fn field(label: &'static str, control: El, dark: bool) -> El {
@@ -67,4 +89,39 @@ fn field(label: &'static str, control: El, dark: bool) -> El {
         .gap(8.0)
         .child(text(label).font(type_::LABEL).color(t.text_secondary))
         .child(control)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{outdated_hint, reprocess_help};
+
+    #[test]
+    fn no_hint_without_outdated_images() {
+        assert_eq!(outdated_hint(0), None);
+    }
+
+    #[test]
+    fn hint_uses_singular_for_one_image() {
+        assert_eq!(
+            outdated_hint(1),
+            Some("1 imagen usa una configuración anterior".to_string())
+        );
+    }
+
+    #[test]
+    fn hint_counts_several_images() {
+        assert_eq!(
+            outdated_hint(3),
+            Some("3 imágenes usan una configuración anterior".to_string())
+        );
+    }
+
+    #[test]
+    fn reprocess_help_explains_the_button_state() {
+        assert_eq!(reprocess_help(0), "No hay imágenes que reprocesar");
+        assert_eq!(
+            reprocess_help(2),
+            "Aplica la configuración actual a las imágenes procesadas"
+        );
+    }
 }
