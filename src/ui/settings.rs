@@ -1,6 +1,6 @@
 use rune::tok::type_;
 use rune::{El, Tx, col, text, tok};
-use rune_kit_core::{Kit, SegmentedControl, SegmentedLook, SegmentedMetrics};
+use rune_kit_core::{Kit, SegmentedControl};
 
 use crate::settings::{OptimizationLevel, OutputFormat, ProcessingSettings};
 use crate::state::State;
@@ -9,20 +9,6 @@ use crate::ui::section::section;
 pub fn settings_section(settings: &ProcessingSettings, width: f32, dark: bool) -> El {
     let mut kit = Kit::neutral(dark);
     kit.segments_fit_labels = true;
-    let metrics = SegmentedMetrics {
-        inset: 4.0,
-        padding_x: 16.0,
-        gap: 4.0,
-        ..SegmentedMetrics::kit(&kit)
-    };
-    let level_segment_width = (width - 2.0 * metrics.inset - 2.0 * metrics.gap) / 3.0;
-    kit.metrics.segmented = Some(metrics);
-    let look = SegmentedLook {
-        indicator_fill: kit.c.layer_02,
-        indicator_border_width: 2.0,
-        flat: true,
-        ..SegmentedLook::kit(&kit)
-    };
     let format_index = OutputFormat::ALL
         .iter()
         .position(|format| *format == settings.output_format);
@@ -33,7 +19,6 @@ pub fn settings_section(settings: &ProcessingSettings, width: f32, dark: bool) -
         .label("Formato de salida")
         .help(0, "Mantener original")
         .width(Some(width))
-        .look(look)
         .on_pick(|state: &mut State, index, _: &mut Tx| {
             state.set_output_format(OutputFormat::ALL[index]);
         })
@@ -43,8 +28,7 @@ pub fn settings_section(settings: &ProcessingSettings, width: f32, dark: bool) -
         level_index,
     )
     .label("Nivel de optimización")
-    .segment_size(level_segment_width, metrics.height)
-    .look(look)
+    .width(Some(width))
     .on_pick(|state: &mut State, index, _: &mut Tx| {
         state.set_optimization_level(OptimizationLevel::ALL[index]);
     })
