@@ -45,7 +45,12 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
         });
     };
     let input_images = section_header("Input images", Some(import_button(choose, dark)), dark);
-    let settings = settings_section(&state.settings, cx.window_size().0 - 2.0 * PADDING, dark);
+    let settings = settings_section(
+        &state.settings,
+        state.outdated_count(),
+        cx.window_size().0 - 2.0 * PADDING,
+        dark,
+    );
     let selected_images = section(
         "Selected images",
         summary(&state.images, dark),

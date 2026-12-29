@@ -8,6 +8,7 @@ use rune::Waker;
 use rune::task;
 
 use crate::processing::{self, Settings};
+use crate::settings::ProcessingSettings;
 use crate::state::ProcessedOutput;
 
 pub struct JobResult {
@@ -45,11 +46,12 @@ impl Jobs {
         self.waker = Some(waker);
     }
 
-    pub fn spawn(&self, path: PathBuf) -> io::Result<()> {
+    pub fn spawn(&self, path: PathBuf, settings: ProcessingSettings) -> io::Result<()> {
         let sender = self.sender.clone();
         let waker = self.waker.clone();
         task::spawn_background("optimage-process", move || {
-            let result = processing::optimize(&path, &Settings::balanced());
+            let settings = Settings::from(settings.optimization_level);
+            let result = processing::optimize(&path, &settings);
             let _ = sender.send(JobResult { path, result });
             if let Some(waker) = waker {
                 waker();

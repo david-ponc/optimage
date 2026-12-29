@@ -1,12 +1,17 @@
 use rune::tok::type_;
 use rune::{El, Tx, col, text, tok};
-use rune_kit_core::{Kit, SegmentedControl};
+use rune_kit_core::{Button, ButtonVariant, ControlSize, Kit, SegmentedControl};
 
 use crate::settings::{OptimizationLevel, OutputFormat, ProcessingSettings};
 use crate::state::State;
 use crate::ui::section::section;
 
-pub fn settings_section(settings: &ProcessingSettings, width: f32, dark: bool) -> El {
+pub fn settings_section(
+    settings: &ProcessingSettings,
+    outdated_count: usize,
+    width: f32,
+    dark: bool,
+) -> El {
     let mut kit = Kit::neutral(dark);
     kit.segments_fit_labels = true;
     let format_index = OutputFormat::ALL
@@ -33,6 +38,15 @@ pub fn settings_section(settings: &ProcessingSettings, width: f32, dark: bool) -
         state.set_optimization_level(OptimizationLevel::ALL[index]);
     })
     .build(&kit);
+    let reprocess = Button::new(format!("Reprocesar {outdated_count}"))
+        .variant(ButtonVariant::Outline)
+        .control_size(ControlSize::ExtraLarge)
+        .disabled(outdated_count == 0)
+        .rolling("reprocess-count")
+        .on_press(|state: &mut State, _: &mut Tx| {
+            state.reprocess_outdated();
+        })
+        .build(&kit);
     section(
         "Configuración",
         None,
@@ -40,7 +54,8 @@ pub fn settings_section(settings: &ProcessingSettings, width: f32, dark: bool) -
             .w_full()
             .gap(16.0)
             .child(field("Formato de salida", format, dark))
-            .child(field("Nivel de optimización", level, dark)),
+            .child(field("Nivel de optimización", level, dark))
+            .child(reprocess),
         dark,
     )
 }

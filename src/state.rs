@@ -43,6 +43,7 @@ pub struct InputImage {
     pub revealed: bool,
     pub status: ProcessingStatus,
     pub output: Option<ProcessedOutput>,
+    pub outdated: bool,
     pub save_error: Option<String>,
 }
 
@@ -114,6 +115,7 @@ impl State {
                     revealed: false,
                     status: ProcessingStatus::Pending,
                     output: None,
+                    outdated: false,
                     save_error: None,
                 });
             }
@@ -135,11 +137,42 @@ impl State {
     }
 
     pub fn set_output_format(&mut self, format: OutputFormat) {
-        self.settings.output_format = format;
+        if self.settings.output_format != format {
+            self.settings.output_format = format;
+            self.mark_finished_as_outdated();
+        }
     }
 
     pub fn set_optimization_level(&mut self, level: OptimizationLevel) {
-        self.settings.optimization_level = level;
+        if self.settings.optimization_level != level {
+            self.settings.optimization_level = level;
+            self.mark_finished_as_outdated();
+        }
+    }
+
+    fn mark_finished_as_outdated(&mut self) {
+        for image in self
+            .images
+            .iter_mut()
+            .filter(|image| image.status == ProcessingStatus::Done)
+        {
+            image.outdated = true;
+        }
+    }
+
+    pub fn outdated_count(&self) -> usize {
+        self.images.iter().filter(|image| image.outdated).count()
+    }
+
+    pub fn reprocess_outdated(&mut self) -> usize {
+        let mut count = 0;
+        for image in self.images.iter_mut().filter(|image| image.outdated) {
+            image.outdated = false;
+            image.status = ProcessingStatus::Pending;
+            image.output = None;
+            count += 1;
+        }
+        count
     }
 
     pub fn take_pending(&mut self) -> Vec<PathBuf> {
@@ -161,7 +194,7 @@ impl State {
     pub fn start_pending(&mut self) -> bool {
         let paths = self.take_pending();
         for path in &paths {
-            if let Err(error) = self.jobs.spawn(path.clone()) {
+            if let Err(error) = self.jobs.spawn(path.clone(), self.settings) {
                 self.apply_result(JobResult {
                     path: path.clone(),
                     result: Err(format!("no se pudo iniciar el procesamiento: {error}")),
@@ -304,6 +337,7 @@ mod tests {
             revealed: false,
             status: ProcessingStatus::Pending,
             output: None,
+            outdated: false,
             save_error: None,
         }
     }
@@ -734,6 +768,60 @@ mod tests {
             bytes: bytes.to_vec(),
             final_size_bytes: bytes.len() as u64,
         });
+    }
+
+    #[test]
+    fn changing_a_setting_marks_only_finished_images_as_outdated() {
+        let mut state = State::default();
+        done_image_with_bytes(&mut state, "done.png", &[1]);
+        state.add_images([PathBuf::from("pending.png"), PathBuf::from("processing.png")]);
+        state.images[2].start_processing();
+
+        state.set_optimization_level(OptimizationLevel::Fast);
+
+        assert!(state.images[0].outdated);
+        assert!(!state.images[1].outdated);
+        assert!(!state.images[2].outdated);
+        assert_eq!(state.outdated_count(), 1);
+    }
+
+    #[test]
+    fn reselecting_the_current_settings_marks_nothing() {
+        let mut state = State::default();
+        done_image_with_bytes(&mut state, "done.png", &[1]);
+
+        state.set_output_format(OutputFormat::Original);
+        state.set_optimization_level(OptimizationLevel::Balanced);
+
+        assert_eq!(state.outdated_count(), 0);
+        assert!(!state.images[0].outdated);
+    }
+
+    #[test]
+    fn outdated_images_keep_their_output_until_reprocessed() {
+        let mut state = State::default();
+        done_image_with_bytes(&mut state, "done.png", &[1, 2]);
+
+        state.set_output_format(OutputFormat::Jpeg);
+
+        assert!(state.images[0].outdated);
+        assert!(state.images[0].can_download());
+        assert_eq!(state.images[0].output.as_ref().unwrap().bytes, [1, 2]);
+    }
+
+    #[test]
+    fn reprocessing_requeues_outdated_images_and_drops_their_output() {
+        let mut state = State::default();
+        done_image_with_bytes(&mut state, "done.png", &[1, 2]);
+        state.set_optimization_level(OptimizationLevel::Fast);
+
+        assert_eq!(state.reprocess_outdated(), 1);
+
+        assert_eq!(state.images[0].status, ProcessingStatus::Pending);
+        assert!(state.images[0].output.is_none());
+        assert!(!state.images[0].outdated);
+        assert_eq!(state.outdated_count(), 0);
+        assert_eq!(state.take_pending(), [PathBuf::from("done.png")]);
     }
 
     #[test]

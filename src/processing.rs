@@ -5,6 +5,7 @@ use image::codecs::jpeg::JpegEncoder;
 use image::codecs::webp::WebPEncoder;
 use image::{ExtendedColorType, ImageFormat};
 
+use crate::settings::OptimizationLevel;
 use crate::state::ProcessedOutput;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,6 +26,22 @@ impl Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self::balanced()
+    }
+}
+
+impl From<OptimizationLevel> for Settings {
+    fn from(level: OptimizationLevel) -> Self {
+        match level {
+            OptimizationLevel::Fast => Self {
+                png_preset: 0,
+                jpeg_quality: 70,
+            },
+            OptimizationLevel::Balanced => Self::balanced(),
+            OptimizationLevel::MaxQuality => Self {
+                png_preset: 6,
+                jpeg_quality: 95,
+            },
+        }
     }
 }
 
@@ -88,6 +105,7 @@ mod tests {
     use image::{DynamicImage, ImageBuffer, ImageFormat, Rgba};
 
     use super::{Settings, optimize, optimize_bytes};
+    use crate::settings::OptimizationLevel;
 
     fn sample_image() -> DynamicImage {
         DynamicImage::ImageRgba8(ImageBuffer::from_fn(32, 24, |x, y| {
@@ -110,6 +128,28 @@ mod tests {
             Settings {
                 png_preset: 2,
                 jpeg_quality: 80,
+            }
+        );
+    }
+
+    #[test]
+    fn optimization_levels_map_to_presets() {
+        assert_eq!(
+            Settings::from(OptimizationLevel::Fast),
+            Settings {
+                png_preset: 0,
+                jpeg_quality: 70,
+            }
+        );
+        assert_eq!(
+            Settings::from(OptimizationLevel::Balanced),
+            Settings::balanced()
+        );
+        assert_eq!(
+            Settings::from(OptimizationLevel::MaxQuality),
+            Settings {
+                png_preset: 6,
+                jpeg_quality: 95,
             }
         );
     }

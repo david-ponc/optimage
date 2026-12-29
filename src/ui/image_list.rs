@@ -7,7 +7,7 @@ use rune::{
 use rune_kit_core::{Kit, RollingText};
 
 use crate::state::{InputImage, format_size, summarize_images};
-use crate::ui::badge::{badge, status_indicator};
+use crate::ui::badge::{badge, outdated_label, status_indicator};
 use crate::ui::image_actions::image_actions;
 
 static IMAGE: Icon = Icon {
@@ -120,7 +120,7 @@ fn size_line(image: &InputImage, dark: bool) -> El {
         text(format!("+{} %", percent.abs().round()))
             .font(type_::BODY.features("'tnum' 1"))
             .color(kit.c.danger.icon)
-            .help("El archivo procesado pesa m├ís que el original; no es lo mejor")
+            .help("El archivo procesado pesa más que el original; no es lo mejor")
     } else {
         text(format!("\u{2212}{} %", percent.round()))
             .font(type_::BODY.features("'tnum' 1"))
@@ -160,7 +160,8 @@ fn image_row(image: &InputImage, separated: bool, delay: f32, dark: bool) -> El 
         .center_y()
         .child(text(name).font(type_::LABEL).color(t.text).truncate_fade())
         .child(badge(&extension, dark))
-        .child(status_indicator(&image.status, dark));
+        .child(status_indicator(&image.status, dark))
+        .children(image.outdated.then(|| outdated_label(dark)));
     let mut details = col()
         .grow(1.0)
         .min_w(0.0)
