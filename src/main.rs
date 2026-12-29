@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod processing;
 mod settings;
 mod state;
 mod ui;
