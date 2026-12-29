@@ -13,6 +13,7 @@ use crate::state::ProcessedOutput;
 
 pub struct JobResult {
     pub path: PathBuf,
+    pub generation: u64,
     pub result: Result<ProcessedOutput, String>,
 }
 
@@ -46,13 +47,22 @@ impl Jobs {
         self.waker = Some(waker);
     }
 
-    pub fn spawn(&self, path: PathBuf, settings: ProcessingSettings) -> io::Result<()> {
+    pub fn spawn(
+        &self,
+        path: PathBuf,
+        settings: ProcessingSettings,
+        generation: u64,
+    ) -> io::Result<()> {
         let sender = self.sender.clone();
         let waker = self.waker.clone();
         task::spawn_background("optimage-process", move || {
             let settings = Settings::from(settings.optimization_level);
             let result = processing::optimize(&path, &settings);
-            let _ = sender.send(JobResult { path, result });
+            let _ = sender.send(JobResult {
+                path,
+                generation,
+                result,
+            });
             if let Some(waker) = waker {
                 waker();
             }

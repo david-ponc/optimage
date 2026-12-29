@@ -23,10 +23,11 @@ pub fn badge(label: &str, dark: bool) -> El {
 
 pub fn outdated_label(dark: bool) -> El {
     let t = tok::theme(dark);
-    row()
-        .h(18.0)
-        .center_y()
-        .child(text("Desactualizada").font(type_::LABEL).color(t.text_secondary))
+    row().h(18.0).center_y().child(
+        text("Desactualizada")
+            .font(type_::LABEL)
+            .color(t.text_secondary),
+    )
 }
 
 pub fn status_indicator(status: &ProcessingStatus, dark: bool) -> El {

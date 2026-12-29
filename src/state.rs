@@ -19,6 +19,7 @@ pub struct State {
     pub drop_hovered: bool,
     pub thumbnails: Option<ImageCache>,
     pub settings: ProcessingSettings,
+    pub settings_generation: u64,
     pub jobs: Jobs,
 }
 
@@ -139,24 +140,25 @@ impl State {
     pub fn set_output_format(&mut self, format: OutputFormat) {
         if self.settings.output_format != format {
             self.settings.output_format = format;
-            self.mark_finished_as_outdated();
+            self.settings_changed();
         }
     }
 
     pub fn set_optimization_level(&mut self, level: OptimizationLevel) {
         if self.settings.optimization_level != level {
             self.settings.optimization_level = level;
-            self.mark_finished_as_outdated();
+            self.settings_changed();
         }
     }
 
-    fn mark_finished_as_outdated(&mut self) {
-        for image in self
-            .images
-            .iter_mut()
-            .filter(|image| image.status == ProcessingStatus::Done)
-        {
-            image.outdated = true;
+    fn settings_changed(&mut self) {
+        self.settings_generation += 1;
+        for image in &mut self.images {
+            match image.status {
+                ProcessingStatus::Done => image.outdated = true,
+                ProcessingStatus::Processing => image.status = ProcessingStatus::Pending,
+                ProcessingStatus::Pending | ProcessingStatus::Failed(_) => {}
+            }
         }
     }
 
@@ -194,9 +196,13 @@ impl State {
     pub fn start_pending(&mut self) -> bool {
         let paths = self.take_pending();
         for path in &paths {
-            if let Err(error) = self.jobs.spawn(path.clone(), self.settings) {
+            if let Err(error) =
+                self.jobs
+                    .spawn(path.clone(), self.settings, self.settings_generation)
+            {
                 self.apply_result(JobResult {
                     path: path.clone(),
+                    generation: self.settings_generation,
                     result: Err(format!("no se pudo iniciar el procesamiento: {error}")),
                 });
             }
@@ -235,6 +241,9 @@ impl State {
 
     pub fn apply_result(&mut self, job: JobResult) -> bool {
         self.jobs.running = self.jobs.running.saturating_sub(1);
+        if job.generation != self.settings_generation {
+            return false;
+        }
         let Some(image) = self.images.iter_mut().find(|image| image.path == job.path) else {
             return false;
         };
@@ -690,8 +699,64 @@ mod tests {
     fn done(path: &str) -> JobResult {
         JobResult {
             path: PathBuf::from(path),
+            generation: 0,
             result: Ok(output(500)),
         }
+    }
+
+    #[test]
+    fn changing_a_setting_requeues_images_being_processed() {
+        let mut state = queue_of(1, 2);
+        state.take_pending();
+
+        state.set_optimization_level(OptimizationLevel::Fast);
+
+        assert_eq!(state.images[0].status, ProcessingStatus::Pending);
+        assert!(state.take_pending().is_empty());
+    }
+
+    #[test]
+    fn a_result_from_before_a_settings_change_is_discarded() {
+        let mut state = queue_of(1, 1);
+        state.take_pending();
+        state.set_optimization_level(OptimizationLevel::Fast);
+
+        assert!(!state.apply_result(done("img-0.png")));
+
+        assert_eq!(state.images[0].status, ProcessingStatus::Pending);
+        assert!(state.images[0].output.is_none());
+        assert_eq!(state.jobs.running, 0);
+    }
+
+    #[test]
+    fn the_requeued_image_takes_the_new_result_after_its_old_job_ends() {
+        let mut state = queue_of(1, 1);
+        state.take_pending();
+        state.set_optimization_level(OptimizationLevel::Fast);
+        state.apply_result(done("img-0.png"));
+        assert_eq!(state.take_pending(), [PathBuf::from("img-0.png")]);
+
+        assert!(state.apply_result(JobResult {
+            path: PathBuf::from("img-0.png"),
+            generation: state.settings_generation,
+            result: Ok(output(300)),
+        }));
+
+        assert_eq!(state.images[0].status, ProcessingStatus::Done);
+        assert_eq!(state.images[0].output, Some(output(300)));
+    }
+
+    #[test]
+    fn an_old_result_does_not_finish_a_requeued_image() {
+        let mut state = queue_of(2, 1);
+        state.take_pending();
+        state.set_optimization_level(OptimizationLevel::Fast);
+        state.take_pending();
+
+        assert!(!state.apply_result(done("img-0.png")));
+
+        assert_eq!(state.images[0].status, ProcessingStatus::Processing);
+        assert_eq!(state.jobs.running, 1);
     }
 
     #[test]
@@ -727,6 +792,7 @@ mod tests {
 
         state.apply_result(JobResult {
             path: PathBuf::from("img-0.png"),
+            generation: 0,
             result: Err("PNG inválido".to_string()),
         });
 
@@ -774,7 +840,10 @@ mod tests {
     fn changing_a_setting_marks_only_finished_images_as_outdated() {
         let mut state = State::default();
         done_image_with_bytes(&mut state, "done.png", &[1]);
-        state.add_images([PathBuf::from("pending.png"), PathBuf::from("processing.png")]);
+        state.add_images([
+            PathBuf::from("pending.png"),
+            PathBuf::from("processing.png"),
+        ]);
         state.images[2].start_processing();
 
         state.set_optimization_level(OptimizationLevel::Fast);
