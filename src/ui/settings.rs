@@ -1,6 +1,8 @@
 use rune::tok::type_;
-use rune::{El, Tx, col, text, tok};
-use rune_kit_core::{Button, ButtonVariant, ControlSize, Kit, SegmentedControl};
+use rune::{Color, El, Tx, col, text, tok};
+use rune_kit_core::{
+    Button, ButtonVariant, ControlSize, Kit, SegmentedControl, SegmentedLook, SegmentedMetrics,
+};
 
 use crate::i18n::Texts;
 use crate::settings::{OptimizationLevel, OutputFormat, ProcessingSettings};
@@ -16,6 +18,14 @@ pub fn settings_section(
 ) -> El {
     let mut kit = Kit::neutral(dark);
     kit.segments_fit_labels = true;
+    kit.metrics.segmented = Some(SegmentedMetrics {
+        height: 34.0,
+        radius: 10.0,
+        inset: 4.0,
+        ..SegmentedMetrics::kit(&kit)
+    });
+    let mut segment_kit = kit.clone();
+    segment_kit.c.pressed = Color::WHITE.alpha(0.0);
     let format_index = OutputFormat::ALL
         .iter()
         .position(|format| *format == settings.output_format);
@@ -26,20 +36,22 @@ pub fn settings_section(
         .label(texts.output_format)
         .help(0, texts.keep_original_help)
         .width(Some(width))
+        .look(segment_look(&kit))
         .on_pick(|state: &mut State, index, _: &mut Tx| {
             state.set_output_format(OutputFormat::ALL[index]);
         })
-        .build(&kit);
+        .build(&segment_kit);
     let level = SegmentedControl::new(
         &OptimizationLevel::ALL.map(|level| level.label(texts)),
         level_index,
     )
     .label(texts.optimization_level)
     .width(Some(width))
+    .look(segment_look(&kit))
     .on_pick(|state: &mut State, index, _: &mut Tx| {
         state.set_optimization_level(OptimizationLevel::ALL[index]);
     })
-    .build(&kit);
+    .build(&segment_kit);
     let reprocess = Button::new(texts.reprocess_button(outdated_count))
         .variant(ButtonVariant::Outline)
         .control_size(ControlSize::ExtraLarge)
@@ -66,6 +78,20 @@ pub fn settings_section(
             .child(reprocess),
         dark,
     )
+}
+
+fn segment_look(k: &Kit) -> SegmentedLook {
+    SegmentedLook {
+        track_fill: Color::BLACK.alpha(0.18),
+        track_border_width: 0.5,
+        track_border_color: k.c.border_muted,
+        indicator_fill: k.c.bg_base,
+        indicator_border_width: 1.0,
+        indicator_border_color: Color::WHITE.alpha(0.09),
+        indicator_elevated: true,
+        hover_fill: Color::WHITE.alpha(0.0),
+        ..SegmentedLook::kit(k)
+    }
 }
 
 fn reprocess_help(texts: &Texts, outdated_count: usize) -> &'static str {
