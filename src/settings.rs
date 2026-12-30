@@ -1,3 +1,5 @@
+use crate::i18n::Texts;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum OutputFormat {
     #[default]
@@ -43,11 +45,11 @@ impl OptimizationLevel {
         OptimizationLevel::MaxQuality,
     ];
 
-    pub fn label(self) -> &'static str {
+    pub fn label(self, texts: &Texts) -> &'static str {
         match self {
-            OptimizationLevel::Fast => "Rápido",
-            OptimizationLevel::Balanced => "Equilibrado",
-            OptimizationLevel::MaxQuality => "Máxima calidad",
+            OptimizationLevel::Fast => texts.optimization_fast,
+            OptimizationLevel::Balanced => texts.optimization_balanced,
+            OptimizationLevel::MaxQuality => texts.optimization_max_quality,
         }
     }
 }
@@ -61,6 +63,7 @@ pub struct ProcessingSettings {
 #[cfg(test)]
 mod tests {
     use super::{OptimizationLevel, OutputFormat, ProcessingSettings};
+    use crate::i18n::{ENGLISH, SPANISH};
 
     #[test]
     fn defaults_to_original_format_and_balanced_level() {
@@ -78,9 +81,16 @@ mod tests {
     }
 
     #[test]
-    fn optimization_levels_have_ui_labels_in_menu_order() {
-        let labels = OptimizationLevel::ALL.map(OptimizationLevel::label);
+    fn optimization_levels_have_spanish_labels_in_menu_order() {
+        let labels = OptimizationLevel::ALL.map(|level| level.label(&SPANISH));
 
         assert_eq!(labels, ["Rápido", "Equilibrado", "Máxima calidad"]);
+    }
+
+    #[test]
+    fn optimization_levels_have_english_labels_in_menu_order() {
+        let labels = OptimizationLevel::ALL.map(|level| level.label(&ENGLISH));
+
+        assert_eq!(labels, ["Fast", "Balanced", "Maximum quality"]);
     }
 }

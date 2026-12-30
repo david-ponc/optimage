@@ -2,6 +2,8 @@ use rune::tok::type_;
 use rune::{El, Icon, Tx, col, icon, text};
 use rune_kit_core::{Button, ButtonVariant, ControlSize, Kit};
 
+use crate::i18n::Texts;
+
 static ADD_IMAGE: Icon = Icon {
     name: "optimage-add-image",
     view: 16.0,
@@ -23,9 +25,13 @@ static UPLOAD: Icon = Icon {
     ),
 };
 
-pub fn import_button<S: 'static>(on_choose: impl Fn(&mut S, &mut Tx) + 'static, dark: bool) -> El {
+pub fn import_button<S: 'static>(
+    on_choose: impl Fn(&mut S, &mut Tx) + 'static,
+    texts: &'static Texts,
+    dark: bool,
+) -> El {
     let kit = Kit::neutral(dark);
-    Button::new("Add images")
+    Button::new(texts.add_images)
         .variant(ButtonVariant::Submit)
         .control_size(ControlSize::Large)
         .leading_with(|color| icon(&ADD_IMAGE, 16.0).color(color))
@@ -35,7 +41,7 @@ pub fn import_button<S: 'static>(on_choose: impl Fn(&mut S, &mut Tx) + 'static, 
         .pr(12.0)
 }
 
-pub fn drop_overlay(dark: bool) -> El {
+pub fn drop_overlay(texts: &Texts, dark: bool) -> El {
     let kit = Kit::neutral(dark);
     let c = &kit.c;
     col()
@@ -53,15 +59,7 @@ pub fn drop_overlay(dark: bool) -> El {
             col()
                 .gap(4.0)
                 .items_center()
-                .child(
-                    text("Drop images here")
-                        .font(type_::TITLE)
-                        .color(c.text_base),
-                )
-                .child(
-                    text("Any image format. Other files are ignored.")
-                        .font(type_::BODY)
-                        .color(c.text_muted),
-                ),
+                .child(text(texts.drop_title).font(type_::TITLE).color(c.text_base))
+                .child(text(texts.drop_hint).font(type_::BODY).color(c.text_muted)),
         )
 }

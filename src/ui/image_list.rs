@@ -6,6 +6,7 @@ use rune::{
 };
 use rune_kit_core::{Kit, RollingText};
 
+use crate::i18n::Texts;
 use crate::state::{InputImage, format_size, summarize_images};
 use crate::ui::badge::{badge, outdated_label, status_indicator};
 use crate::ui::image_actions::image_actions;
@@ -22,26 +23,20 @@ static IMAGE: Icon = Icon {
 
 const STAGGERED_ROWS: usize = 12;
 
-pub fn summary(images: &[InputImage], dark: bool) -> Option<El> {
+pub fn summary(images: &[InputImage], texts: &Texts, dark: bool) -> Option<El> {
     let t = tok::theme(dark);
     let summary = summarize_images(images)?;
-    let (size_value, size_unit) = summary.size();
-    let label = format!(
-        "{} {} / {size_value} {size_unit}",
-        summary.count,
-        summary.noun()
-    );
     Some(
-        RollingText::new("images-summary", label)
+        RollingText::new("images-summary", summary.label(texts))
             .font(type_::BODY.features("'tnum' 1"))
             .color(t.text_secondary)
             .build(&Kit::neutral(dark)),
     )
 }
 
-pub fn image_list(images: &[InputImage], dark: bool) -> El {
+pub fn image_list(images: &[InputImage], texts: &'static Texts, dark: bool) -> El {
     if images.is_empty() {
-        return empty_list(dark);
+        return empty_list(texts, dark);
     }
     let last = images.len().saturating_sub(1);
     let stagger = Stagger::new(0.05);
@@ -54,12 +49,12 @@ pub fn image_list(images: &[InputImage], dark: bool) -> El {
             .scroll_edge_fade(24.0),
         |list, (index, image)| {
             let delay = stagger.delay(index.min(STAGGERED_ROWS), images.len());
-            list.child(image_row(image, index < last, delay, dark))
+            list.child(image_row(image, index < last, delay, texts, dark))
         },
     )
 }
 
-fn empty_list(dark: bool) -> El {
+fn empty_list(texts: &Texts, dark: bool) -> El {
     let t = tok::theme(dark);
     col()
         .w_full()
@@ -67,7 +62,7 @@ fn empty_list(dark: bool) -> El {
         .justify_center()
         .items_center()
         .child(
-            text("Drop images anywhere, or use Add images.")
+            text(texts.empty_list)
                 .font(type_::BODY)
                 .color(t.text_secondary),
         )
@@ -104,7 +99,7 @@ fn thumbnail(image: &InputImage, dark: bool) -> El {
     }
 }
 
-fn size_line(image: &InputImage, dark: bool) -> El {
+fn size_line(image: &InputImage, texts: &Texts, dark: bool) -> El {
     let t = tok::theme(dark);
     let kit = Kit::neutral(dark);
     let size = |bytes: u64| {
@@ -120,7 +115,7 @@ fn size_line(image: &InputImage, dark: bool) -> El {
         text(format!("+{} %", percent.abs().round()))
             .font(type_::BODY.features("'tnum' 1"))
             .color(kit.c.danger.icon)
-            .help("El archivo procesado pesa más que el original; no es lo mejor")
+            .help(texts.size_grew_help)
     } else {
         text(format!("\u{2212}{} %", percent.round()))
             .font(type_::BODY.features("'tnum' 1"))
@@ -135,7 +130,13 @@ fn size_line(image: &InputImage, dark: bool) -> El {
         .child(delta)
 }
 
-fn image_row(image: &InputImage, separated: bool, delay: f32, dark: bool) -> El {
+fn image_row(
+    image: &InputImage,
+    separated: bool,
+    delay: f32,
+    texts: &'static Texts,
+    dark: bool,
+) -> El {
     let t = tok::theme(dark);
     let name = image
         .path
@@ -160,8 +161,8 @@ fn image_row(image: &InputImage, separated: bool, delay: f32, dark: bool) -> El 
         .center_y()
         .child(text(name).font(type_::LABEL).color(t.text).truncate_fade())
         .child(badge(&extension, dark))
-        .child(status_indicator(&image.status, dark))
-        .children(image.outdated.then(|| outdated_label(dark)));
+        .child(status_indicator(&image.status, texts, dark))
+        .children(image.outdated.then(|| outdated_label(texts, dark)));
     let mut details = col()
         .grow(1.0)
         .min_w(0.0)
@@ -173,7 +174,7 @@ fn image_row(image: &InputImage, separated: bool, delay: f32, dark: bool) -> El 
                 .color(t.text_secondary)
                 .truncate_fade(),
         )
-        .child(size_line(image, dark));
+        .child(size_line(image, texts, dark));
     if let Some(error) = &image.save_error {
         details = details.child(
             text(error.clone())
@@ -200,6 +201,7 @@ fn image_row(image: &InputImage, separated: bool, delay: f32, dark: bool) -> El 
     let row = row.child(image_actions(
         image,
         if separated { 1.0 } else { 0.0 },
+        texts,
         dark,
     ));
     if separated {

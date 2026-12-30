@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod i18n;
 mod jobs;
 mod locale;
 mod processing;
@@ -11,9 +12,9 @@ use rune::tok;
 use rune::{App, AppSpec, Cx, El, FileDialogOptions, ImageCache, Titlebar, Tx, col, el, row, text};
 use state::{IMAGE_EXTENSIONS, State};
 use ui::dropzone::{drop_overlay, import_button};
-use ui::section::section_header;
 use ui::image_list::{image_list, summary};
 use ui::section::section;
+use ui::section::section_header;
 use ui::settings::settings_section;
 
 const HEIGHT: f32 = 32.0;
@@ -22,6 +23,7 @@ const PADDING: f32 = 24.0;
 fn view(state: &State, cx: &mut Cx<State>) -> El {
     let dark = cx.system_dark();
     let t = tok::theme(dark);
+    let texts = i18n::texts(state.language);
     let insets = cx.chrome_insets();
     let titlebar = row()
         .key("titlebar")
@@ -45,17 +47,22 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
             state.start_pending();
         });
     };
-    let input_images = section_header("Input images", Some(import_button(choose, dark)), dark);
+    let input_images = section_header(
+        texts.input_images,
+        Some(import_button(choose, texts, dark)),
+        dark,
+    );
     let settings = settings_section(
         &state.settings,
         state.outdated_count(),
         cx.window_size().0 - 2.0 * PADDING,
+        texts,
         dark,
     );
     let selected_images = section(
-        "Selected images",
-        summary(&state.images, dark),
-        image_list(&state.images, dark),
+        texts.selected_images,
+        summary(&state.images, texts, dark),
+        image_list(&state.images, texts, dark),
         dark,
     )
     .grow(1.0)
@@ -80,7 +87,7 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
         })
         .child(titlebar)
         .child(content)
-        .children(state.drop_hovered.then(|| drop_overlay(dark)))
+        .children(state.drop_hovered.then(|| drop_overlay(texts, dark)))
 }
 
 fn main() {

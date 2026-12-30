@@ -3,6 +3,7 @@ use std::f32::consts::FRAC_PI_2;
 use rune::{El, FileDialogOptions, Icon, Transition, Tx, row};
 use rune_kit_core::{IconButton, IconButtonVariant, Kit};
 
+use crate::i18n::Texts;
 use crate::state::{InputImage, State};
 
 static DOWNLOAD: Icon = Icon {
@@ -26,7 +27,12 @@ static TRASH: Icon = Icon {
     ),
 };
 
-pub fn image_actions(image: &InputImage, bottom_inset: f32, dark: bool) -> El {
+pub fn image_actions(
+    image: &InputImage,
+    bottom_inset: f32,
+    texts: &'static Texts,
+    dark: bool,
+) -> El {
     let kit = Kit::neutral(dark);
     let source = image.path.clone();
     let file_name = image
@@ -44,7 +50,7 @@ pub fn image_actions(image: &InputImage, bottom_inset: f32, dark: bool) -> El {
     let download = IconButton::new(&DOWNLOAD)
         .variant(IconButtonVariant::Ghost)
         .side(32.0)
-        .help("Download image")
+        .help(texts.download_help)
         .disabled(!image.can_download())
         .on_press(move |_: &mut State, tx: &mut Tx| {
             let options = FileDialogOptions {
@@ -68,7 +74,7 @@ pub fn image_actions(image: &InputImage, bottom_inset: f32, dark: bool) -> El {
     let trash = IconButton::new(&TRASH)
         .variant(IconButtonVariant::GhostDanger)
         .side(32.0)
-        .help("Remove image")
+        .help(texts.remove_help)
         .on_press(move |state: &mut State, tx: &mut Tx| {
             tx.animated();
             state.remove_image(&target);

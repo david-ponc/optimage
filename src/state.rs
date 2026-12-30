@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use rune::{Image, ImageCache};
 
+use crate::i18n::Texts;
 use crate::jobs::{JobResult, Jobs};
 use crate::locale::{Language, detect_language};
 use crate::settings::{OptimizationLevel, OutputFormat, ProcessingSettings};
@@ -21,7 +22,6 @@ pub struct State {
     pub settings: ProcessingSettings,
     pub settings_generation: u64,
     pub jobs: Jobs,
-    #[allow(dead_code)]
     pub language: Language,
 }
 
@@ -309,8 +309,9 @@ pub struct ImagesSummary {
 }
 
 impl ImagesSummary {
-    pub fn noun(&self) -> &'static str {
-        if self.count == 1 { "image" } else { "images" }
+    pub fn label(&self, texts: &Texts) -> String {
+        let (value, unit) = self.size();
+        format!("{} / {value} {unit}", texts.image_count(self.count))
     }
 
     pub fn size(&self) -> (String, &'static str) {
@@ -349,6 +350,7 @@ mod tests {
         InputImage, ProcessedOutput, ProcessingStatus, State, format_size, is_image_path,
         size_parts, summarize_images,
     };
+    use crate::i18n::{ENGLISH, SPANISH};
     use crate::jobs::{JobResult, Jobs};
     use crate::settings::{OptimizationLevel, OutputFormat, ProcessingSettings};
 
@@ -619,7 +621,8 @@ mod tests {
         let summary = summarize_images(&[image(512)]).unwrap();
 
         assert_eq!(summary.count, 1);
-        assert_eq!(summary.noun(), "image");
+        assert_eq!(summary.label(&SPANISH), "1 imagen / 512 B");
+        assert_eq!(summary.label(&ENGLISH), "1 image / 512 B");
         assert_eq!(summary.size(), ("512".to_string(), "B"));
     }
 
@@ -631,7 +634,8 @@ mod tests {
 
         assert_eq!(summary.count, 3);
         assert_eq!(summary.total_bytes, 4608);
-        assert_eq!(summary.noun(), "images");
+        assert_eq!(summary.label(&SPANISH), "3 imágenes / 4.5 KB");
+        assert_eq!(summary.label(&ENGLISH), "3 images / 4.5 KB");
         assert_eq!(summary.size(), ("4.5".to_string(), "KB"));
     }
 
