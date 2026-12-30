@@ -1,6 +1,6 @@
 use rune::tok::type_;
 use rune::{El, Icon, icon, row, text, tok};
-use rune_kit_core::{Kit, Spinner};
+use rune_kit_core::{Kit, Loader};
 
 use crate::i18n::Texts;
 use crate::state::ProcessingStatus;
@@ -43,7 +43,7 @@ pub fn status_indicator(status: &ProcessingStatus, texts: &Texts, dark: bool) ->
         ProcessingStatus::Processing => row()
             .h(18.0)
             .center_y()
-            .child(Spinner::new().size(14.0).build(&kit)),
+            .child(Loader::new().size(14.0).build(&kit)),
         ProcessingStatus::Done => row()
             .h(18.0)
             .center_y()
