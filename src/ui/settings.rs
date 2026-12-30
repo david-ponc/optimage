@@ -1,7 +1,8 @@
 use rune::tok::type_;
 use rune::{Color, El, Tx, col, text, tok};
 use rune_kit_core::{
-    Button, ButtonVariant, ControlSize, Kit, SegmentedControl, SegmentedLook, SegmentedMetrics,
+    Button, ButtonVariant, Callout, ControlSize, Kit, SegmentedControl, SegmentedLook,
+    SegmentedMetrics,
 };
 
 use crate::i18n::Texts;
@@ -26,6 +27,8 @@ pub fn settings_section(
     });
     let mut segment_kit = kit.clone();
     segment_kit.c.pressed = Color::WHITE.alpha(0.0);
+    let mut callout_kit = kit.clone();
+    callout_kit.c.info.bg = callout_kit.c.info.bg.alpha(0.5);
     let format_index = OutputFormat::ALL
         .iter()
         .position(|format| *format == settings.output_format);
@@ -70,12 +73,13 @@ pub fn settings_section(
             .gap(16.0)
             .child(field(texts.output_format, format, dark))
             .child(field(texts.optimization_level, level, dark))
+            .child(reprocess)
             .children(texts.outdated_hint(outdated_count).map(|hint| {
-                text(hint)
-                    .font(type_::BODY)
-                    .color(tok::theme(dark).text_secondary)
-            }))
-            .child(reprocess),
+                Callout::info()
+                    .description(hint)
+                    .description_color(callout_kit.c.info.icon)
+                    .build(&callout_kit)
+            })),
         dark,
     )
 }
