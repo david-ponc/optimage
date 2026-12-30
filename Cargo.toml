@@ -3,6 +3,7 @@ name = "optimage"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
+description = "Desktop application for optimizing images"
 
 [dependencies]
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
@@ -17,3 +18,8 @@ opt-level = 3
 
 [features]
 hot = ["rune/hot"]
+
+[package.metadata.packager]
+product-name = "Optimage"
+identifier = "com.davidponc.optimage"
+formats = ["nsis"]
