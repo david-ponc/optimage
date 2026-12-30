@@ -36,12 +36,12 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
         .pr(insets.trailing + 12.0)
         .child(text("optimage").color(t.text))
         .child(el().grow(1.0));
-    let choose = |_: &mut State, tx: &mut Tx| {
+    let choose = move |_: &mut State, tx: &mut Tx| {
         let options = FileDialogOptions {
-            title: "Add images".into(),
+            title: texts.add_images_title.into(),
             ..FileDialogOptions::new()
         }
-        .filter("Images", IMAGE_EXTENSIONS);
+        .filter(texts.images_filter, IMAGE_EXTENSIONS);
         tx.open_files(options, |state: &mut State, result, _| {
             state.add_picked_files(result);
             state.start_pending();

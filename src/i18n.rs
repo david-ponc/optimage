@@ -29,6 +29,21 @@ pub struct Texts {
     pub remove_help: &'static str,
     pub image_one: &'static str,
     pub image_many: &'static str,
+    pub read_file_template: &'static str,
+    pub unsupported_format: &'static str,
+    pub not_optimizable: &'static str,
+    pub invalid_png_template: &'static str,
+    pub invalid_jpeg_template: &'static str,
+    pub invalid_webp_template: &'static str,
+    pub encode_jpeg_template: &'static str,
+    pub encode_webp_template: &'static str,
+    pub start_failed_template: &'static str,
+    pub no_result: &'static str,
+    pub save_failed_template: &'static str,
+    pub add_images_title: &'static str,
+    pub images_filter: &'static str,
+    pub save_image_title: &'static str,
+    pub save_filter_template: &'static str,
 }
 
 impl Texts {
@@ -50,10 +65,22 @@ impl Texts {
             count => fill(self.image_many, count),
         }
     }
+
+    pub fn save_failed(&self, error: &str) -> String {
+        fill_error(self.save_failed_template, error)
+    }
+
+    pub fn save_filter(&self, format: &str) -> String {
+        self.save_filter_template.replace("{format}", format)
+    }
 }
 
 fn fill(template: &str, count: usize) -> String {
     template.replace("{count}", &count.to_string())
+}
+
+pub fn fill_error(template: &str, error: &str) -> String {
+    template.replace("{error}", error)
 }
 
 pub static SPANISH: Texts = Texts {
@@ -85,6 +112,21 @@ pub static SPANISH: Texts = Texts {
     remove_help: "Quitar imagen",
     image_one: "1 imagen",
     image_many: "{count} imágenes",
+    read_file_template: "no se pudo leer el archivo: {error}",
+    unsupported_format: "formato no soportado",
+    not_optimizable: "formato no optimizable",
+    invalid_png_template: "PNG inválido: {error}",
+    invalid_jpeg_template: "JPEG inválido: {error}",
+    invalid_webp_template: "WebP inválido: {error}",
+    encode_jpeg_template: "no se pudo codificar el JPEG: {error}",
+    encode_webp_template: "no se pudo codificar el WebP: {error}",
+    start_failed_template: "no se pudo iniciar el procesamiento: {error}",
+    no_result: "la imagen no tiene resultado",
+    save_failed_template: "No se pudo guardar: {error}",
+    add_images_title: "Añadir imágenes",
+    images_filter: "Imágenes",
+    save_image_title: "Guardar imagen",
+    save_filter_template: "Imagen {format}",
 };
 
 pub static ENGLISH: Texts = Texts {
@@ -116,6 +158,21 @@ pub static ENGLISH: Texts = Texts {
     remove_help: "Remove image",
     image_one: "1 image",
     image_many: "{count} images",
+    read_file_template: "could not read the file: {error}",
+    unsupported_format: "unsupported format",
+    not_optimizable: "format cannot be optimized",
+    invalid_png_template: "Invalid PNG: {error}",
+    invalid_jpeg_template: "Invalid JPEG: {error}",
+    invalid_webp_template: "Invalid WebP: {error}",
+    encode_jpeg_template: "could not encode the JPEG: {error}",
+    encode_webp_template: "could not encode the WebP: {error}",
+    start_failed_template: "could not start processing: {error}",
+    no_result: "the image has no result",
+    save_failed_template: "Could not save: {error}",
+    add_images_title: "Add images",
+    images_filter: "Images",
+    save_image_title: "Save image",
+    save_filter_template: "{format} image",
 };
 
 pub fn texts(language: Language) -> &'static Texts {

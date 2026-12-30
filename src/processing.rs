@@ -5,8 +5,38 @@ use image::codecs::jpeg::JpegEncoder;
 use image::codecs::webp::WebPEncoder;
 use image::{ExtendedColorType, ImageFormat};
 
+use crate::i18n::{Texts, fill_error};
 use crate::settings::OptimizationLevel;
 use crate::state::ProcessedOutput;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ProcessingError {
+    ReadFile(String),
+    UnsupportedFormat,
+    NotOptimizable,
+    InvalidPng(String),
+    InvalidJpeg(String),
+    InvalidWebp(String),
+    EncodeJpeg(String),
+    EncodeWebp(String),
+    StartFailed(String),
+}
+
+impl ProcessingError {
+    pub fn message(&self, texts: &Texts) -> String {
+        match self {
+            ProcessingError::ReadFile(error) => fill_error(texts.read_file_template, error),
+            ProcessingError::UnsupportedFormat => texts.unsupported_format.to_string(),
+            ProcessingError::NotOptimizable => texts.not_optimizable.to_string(),
+            ProcessingError::InvalidPng(error) => fill_error(texts.invalid_png_template, error),
+            ProcessingError::InvalidJpeg(error) => fill_error(texts.invalid_jpeg_template, error),
+            ProcessingError::InvalidWebp(error) => fill_error(texts.invalid_webp_template, error),
+            ProcessingError::EncodeJpeg(error) => fill_error(texts.encode_jpeg_template, error),
+            ProcessingError::EncodeWebp(error) => fill_error(texts.encode_webp_template, error),
+            ProcessingError::StartFailed(error) => fill_error(texts.start_failed_template, error),
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Settings {
@@ -45,19 +75,22 @@ impl From<OptimizationLevel> for Settings {
     }
 }
 
-pub fn optimize(path: &Path, settings: &Settings) -> Result<ProcessedOutput, String> {
+pub fn optimize(path: &Path, settings: &Settings) -> Result<ProcessedOutput, ProcessingError> {
     let bytes =
-        std::fs::read(path).map_err(|error| format!("no se pudo leer el archivo: {error}"))?;
+        std::fs::read(path).map_err(|error| ProcessingError::ReadFile(error.to_string()))?;
     optimize_bytes(&bytes, settings)
 }
 
-pub fn optimize_bytes(bytes: &[u8], settings: &Settings) -> Result<ProcessedOutput, String> {
-    let format = image::guess_format(bytes).map_err(|_| "formato no soportado".to_string())?;
+pub fn optimize_bytes(
+    bytes: &[u8],
+    settings: &Settings,
+) -> Result<ProcessedOutput, ProcessingError> {
+    let format = image::guess_format(bytes).map_err(|_| ProcessingError::UnsupportedFormat)?;
     let optimized = match format {
         ImageFormat::Png => optimize_png(bytes, settings.png_preset)?,
         ImageFormat::Jpeg => reencode_jpeg(bytes, settings.jpeg_quality)?,
         ImageFormat::WebP => reencode_webp_lossless(bytes)?,
-        _ => return Err("formato no optimizable".to_string()),
+        _ => return Err(ProcessingError::NotOptimizable),
     };
     Ok(ProcessedOutput {
         final_size_bytes: optimized.len() as u64,
@@ -65,25 +98,26 @@ pub fn optimize_bytes(bytes: &[u8], settings: &Settings) -> Result<ProcessedOutp
     })
 }
 
-fn optimize_png(bytes: &[u8], preset: u8) -> Result<Vec<u8>, String> {
+fn optimize_png(bytes: &[u8], preset: u8) -> Result<Vec<u8>, ProcessingError> {
     let options = oxipng::Options::from_preset(preset);
-    oxipng::optimize_from_memory(bytes, &options).map_err(|error| format!("PNG inválido: {error}"))
+    oxipng::optimize_from_memory(bytes, &options)
+        .map_err(|error| ProcessingError::InvalidPng(error.to_string()))
 }
 
-fn reencode_jpeg(bytes: &[u8], quality: u8) -> Result<Vec<u8>, String> {
+fn reencode_jpeg(bytes: &[u8], quality: u8) -> Result<Vec<u8>, ProcessingError> {
     let image = image::load_from_memory_with_format(bytes, ImageFormat::Jpeg)
-        .map_err(|error| format!("JPEG inválido: {error}"))?;
+        .map_err(|error| ProcessingError::InvalidJpeg(error.to_string()))?;
     let rgb = image.to_rgb8();
     let mut output = Vec::new();
     JpegEncoder::new_with_quality(&mut output, quality)
         .encode_image(&rgb)
-        .map_err(|error| format!("no se pudo codificar el JPEG: {error}"))?;
+        .map_err(|error| ProcessingError::EncodeJpeg(error.to_string()))?;
     Ok(output)
 }
 
-fn reencode_webp_lossless(bytes: &[u8]) -> Result<Vec<u8>, String> {
+fn reencode_webp_lossless(bytes: &[u8]) -> Result<Vec<u8>, ProcessingError> {
     let image = image::load_from_memory_with_format(bytes, ImageFormat::WebP)
-        .map_err(|error| format!("WebP inválido: {error}"))?;
+        .map_err(|error| ProcessingError::InvalidWebp(error.to_string()))?;
     let rgba = image.to_rgba8();
     let mut output = Vec::new();
     WebPEncoder::new_lossless(Cursor::new(&mut output))
@@ -93,7 +127,7 @@ fn reencode_webp_lossless(bytes: &[u8]) -> Result<Vec<u8>, String> {
             rgba.height(),
             ExtendedColorType::Rgba8,
         )
-        .map_err(|error| format!("no se pudo codificar el WebP: {error}"))?;
+        .map_err(|error| ProcessingError::EncodeWebp(error.to_string()))?;
     Ok(output)
 }
 
@@ -104,7 +138,8 @@ mod tests {
 
     use image::{DynamicImage, ImageBuffer, ImageFormat, Rgba};
 
-    use super::{Settings, optimize, optimize_bytes};
+    use super::{ProcessingError, Settings, optimize, optimize_bytes};
+    use crate::i18n::{ENGLISH, SPANISH};
     use crate::settings::OptimizationLevel;
 
     fn sample_image() -> DynamicImage {
@@ -199,7 +234,9 @@ mod tests {
 
         let error = optimize_bytes(&corrupt, &Settings::balanced()).unwrap_err();
 
-        assert!(error.starts_with("PNG inválido"), "{error}");
+        assert!(matches!(error, ProcessingError::InvalidPng(_)), "{error:?}");
+        assert!(error.message(&SPANISH).starts_with("PNG inválido: "));
+        assert!(error.message(&ENGLISH).starts_with("Invalid PNG: "));
     }
 
     #[test]
@@ -209,7 +246,12 @@ mod tests {
 
         let error = optimize_bytes(&corrupt, &Settings::balanced()).unwrap_err();
 
-        assert!(error.starts_with("JPEG inválido"), "{error}");
+        assert!(
+            matches!(error, ProcessingError::InvalidJpeg(_)),
+            "{error:?}"
+        );
+        assert!(error.message(&SPANISH).starts_with("JPEG inválido: "));
+        assert!(error.message(&ENGLISH).starts_with("Invalid JPEG: "));
     }
 
     #[test]
@@ -218,14 +260,18 @@ mod tests {
 
         let error = optimize_bytes(&gif, &Settings::balanced()).unwrap_err();
 
-        assert_eq!(error, "formato no optimizable");
+        assert_eq!(error, ProcessingError::NotOptimizable);
+        assert_eq!(error.message(&SPANISH), "formato no optimizable");
+        assert_eq!(error.message(&ENGLISH), "format cannot be optimized");
     }
 
     #[test]
     fn unknown_formats_fail_with_a_reason() {
         let error = optimize_bytes(b"not an image", &Settings::balanced()).unwrap_err();
 
-        assert_eq!(error, "formato no soportado");
+        assert_eq!(error, ProcessingError::UnsupportedFormat);
+        assert_eq!(error.message(&SPANISH), "formato no soportado");
+        assert_eq!(error.message(&ENGLISH), "unsupported format");
     }
 
     #[test]
@@ -236,7 +282,17 @@ mod tests {
         )
         .unwrap_err();
 
-        assert!(error.starts_with("no se pudo leer el archivo"), "{error}");
+        assert!(matches!(error, ProcessingError::ReadFile(_)), "{error:?}");
+        assert!(
+            error
+                .message(&SPANISH)
+                .starts_with("no se pudo leer el archivo: ")
+        );
+        assert!(
+            error
+                .message(&ENGLISH)
+                .starts_with("could not read the file: ")
+        );
     }
 
     fn guess(bytes: &[u8]) -> ImageFormat {

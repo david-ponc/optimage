@@ -2,9 +2,10 @@ use std::path::{Path, PathBuf};
 
 use rune::{Image, ImageCache};
 
-use crate::i18n::Texts;
+use crate::i18n::{self, Texts};
 use crate::jobs::{JobResult, Jobs};
 use crate::locale::{Language, detect_language};
+use crate::processing::ProcessingError;
 use crate::settings::{OptimizationLevel, OutputFormat, ProcessingSettings};
 
 pub const IMAGE_EXTENSIONS: &[&str] = &[
@@ -222,7 +223,7 @@ impl State {
                 self.apply_result(JobResult {
                     path: path.clone(),
                     generation: self.settings_generation,
-                    result: Err(format!("no se pudo iniciar el procesamiento: {error}")),
+                    result: Err(ProcessingError::StartFailed(error.to_string())),
                 });
             }
         }
@@ -230,12 +231,13 @@ impl State {
     }
 
     pub fn save_output(&mut self, source: &Path, destination: &Path) {
+        let texts = i18n::texts(self.language);
         let result = self
             .images
             .iter()
             .find(|image| image.path == source)
             .and_then(|image| image.output.as_ref())
-            .ok_or_else(|| "la imagen no tiene resultado".to_string())
+            .ok_or_else(|| texts.no_result.to_string())
             .and_then(|output| {
                 std::fs::write(destination, &output.bytes).map_err(|error| error.to_string())
             });
@@ -243,10 +245,9 @@ impl State {
     }
 
     pub fn set_save_result(&mut self, source: &Path, result: Result<(), String>) {
+        let texts = i18n::texts(self.language);
         if let Some(image) = self.images.iter_mut().find(|image| image.path == source) {
-            image.save_error = result
-                .err()
-                .map(|error| format!("No se pudo guardar: {error}"));
+            image.save_error = result.err().map(|error| texts.save_failed(&error));
         }
     }
 
@@ -274,7 +275,7 @@ impl State {
                 image.complete(output);
                 image.output_settings = Some(self.settings);
             }
-            Err(reason) => image.fail(reason),
+            Err(error) => image.fail(error.message(i18n::texts(self.language))),
         }
         true
     }
@@ -352,6 +353,8 @@ mod tests {
     };
     use crate::i18n::{ENGLISH, SPANISH};
     use crate::jobs::{JobResult, Jobs};
+    use crate::locale::Language;
+    use crate::processing::ProcessingError;
     use crate::settings::{OptimizationLevel, OutputFormat, ProcessingSettings};
 
     fn paths(state: &State) -> Vec<PathBuf> {
@@ -822,17 +825,18 @@ mod tests {
     #[test]
     fn a_failed_job_marks_the_image_as_failed_and_frees_its_slot() {
         let mut state = queue_of(1, 2);
+        state.language = Language::Spanish;
         state.take_pending();
 
         state.apply_result(JobResult {
             path: PathBuf::from("img-0.png"),
             generation: 0,
-            result: Err("PNG inválido".to_string()),
+            result: Err(ProcessingError::InvalidPng("truncado".to_string())),
         });
 
         assert_eq!(
             state.images[0].status,
-            ProcessingStatus::Failed("PNG inválido".to_string())
+            ProcessingStatus::Failed("PNG inválido: truncado".to_string())
         );
         assert_eq!(state.take_pending(), [PathBuf::from("img-1.png")]);
     }
@@ -994,6 +998,31 @@ mod tests {
         );
 
         assert!(state.images[0].save_error.is_some());
+    }
+
+    #[test]
+    fn save_errors_follow_the_current_language() {
+        let mut state = State {
+            language: Language::English,
+            ..State::default()
+        };
+        state.add_images([PathBuf::from("a.png")]);
+
+        state.save_output(
+            Path::new("a.png"),
+            &std::env::temp_dir().join("optimage-never-written.png"),
+        );
+        assert_eq!(
+            state.images[0].save_error.as_deref(),
+            Some("Could not save: the image has no result")
+        );
+
+        state.language = Language::Spanish;
+        state.set_save_result(Path::new("a.png"), Err("disco lleno".to_string()));
+        assert_eq!(
+            state.images[0].save_error.as_deref(),
+            Some("No se pudo guardar: disco lleno")
+        );
     }
 
     #[test]

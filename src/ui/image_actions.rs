@@ -54,12 +54,12 @@ pub fn image_actions(
         .disabled(!image.can_download())
         .on_press(move |_: &mut State, tx: &mut Tx| {
             let options = FileDialogOptions {
-                title: "Save image".into(),
+                title: texts.save_image_title.into(),
                 file_name: Some(file_name.clone()),
                 ..FileDialogOptions::new()
             }
             .filter(
-                format!("{} image", extension.to_uppercase()),
+                texts.save_filter(&extension.to_uppercase()),
                 &[extension.as_str()],
             );
             let source = source.clone();

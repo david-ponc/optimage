@@ -7,14 +7,14 @@ use std::thread::available_parallelism;
 use rune::Waker;
 use rune::task;
 
-use crate::processing::{self, Settings};
+use crate::processing::{self, ProcessingError, Settings};
 use crate::settings::ProcessingSettings;
 use crate::state::ProcessedOutput;
 
 pub struct JobResult {
     pub path: PathBuf,
     pub generation: u64,
-    pub result: Result<ProcessedOutput, String>,
+    pub result: Result<ProcessedOutput, ProcessingError>,
 }
 
 pub struct Jobs {
