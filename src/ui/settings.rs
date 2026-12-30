@@ -55,12 +55,14 @@ pub fn settings_section(
         state.set_optimization_level(OptimizationLevel::ALL[index]);
     })
     .build(&segment_kit);
+    let reprocess_fill = kit.c.bg_base;
     let reprocess = Button::new(texts.reprocess_button(outdated_count))
         .variant(ButtonVariant::Outline)
         .control_size(ControlSize::ExtraLarge)
         .disabled(outdated_count == 0)
         .rolling("reprocess-count")
         .help(reprocess_help(texts, outdated_count))
+        .skin_with(move |skin| skin.fill(reprocess_fill))
         .on_press(|state: &mut State, _: &mut Tx| {
             state.reprocess_outdated();
         })
