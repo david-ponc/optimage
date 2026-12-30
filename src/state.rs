@@ -18,6 +18,7 @@ const THUMBNAIL_SCALE: f32 = 2.0;
 
 pub struct State {
     pub images: Vec<InputImage>,
+    pub archive_save_error: Option<String>,
     pub drop_hovered: bool,
     pub thumbnails: Option<ImageCache>,
     pub settings: ProcessingSettings,
@@ -30,6 +31,7 @@ impl Default for State {
     fn default() -> Self {
         Self {
             images: Vec::new(),
+            archive_save_error: None,
             drop_hovered: false,
             thumbnails: None,
             settings: ProcessingSettings::default(),
@@ -184,6 +186,24 @@ impl State {
 
     pub fn outdated_count(&self) -> usize {
         self.images.iter().filter(|image| image.outdated).count()
+    }
+
+    pub fn downloadable_count(&self) -> usize {
+        self.images
+            .iter()
+            .filter(|image| image.can_download() && image.output.is_some())
+            .count()
+    }
+
+    pub fn set_archive_save_result(&mut self, result: Result<(), String>) {
+        let texts = i18n::texts(self.language);
+        self.archive_save_error = result.err().map(|error| texts.save_archive_failed(&error));
+    }
+
+    pub fn save_archive(&mut self, bytes: &[u8], destination: &Path) {
+        self.set_archive_save_result(
+            std::fs::write(destination, bytes).map_err(|error| error.to_string()),
+        );
     }
 
     pub fn reprocess_outdated(&mut self) -> usize {
@@ -643,6 +663,32 @@ mod tests {
     }
 
     #[test]
+    fn downloadable_count_includes_done_outputs_and_outdated_results_only() {
+        let mut state = State::default();
+        state.add_images([
+            PathBuf::from("done.png"),
+            PathBuf::from("outdated.png"),
+            PathBuf::from("pending.png"),
+            PathBuf::from("failed.png"),
+        ]);
+        state.images[0].complete(output(1));
+        state.images[1].complete(output(1));
+        state.images[1].outdated = true;
+        state.images[3].fail("unsupported".to_string());
+
+        assert_eq!(state.downloadable_count(), 2);
+    }
+
+    #[test]
+    fn downloadable_count_requires_a_processed_output() {
+        let mut state = State::default();
+        state.add_images([PathBuf::from("done-without-output.png")]);
+        state.images[0].status = ProcessingStatus::Done;
+
+        assert_eq!(state.downloadable_count(), 0);
+    }
+
+    #[test]
     fn new_images_start_pending_without_output() {
         let mut state = State::default();
 
@@ -1034,6 +1080,38 @@ mod tests {
         state.set_save_result(Path::new("a.png"), Ok(()));
 
         assert!(state.images[0].save_error.is_none());
+    }
+
+    #[test]
+    fn saving_an_archive_writes_bytes_and_clears_previous_error() {
+        let destination = std::env::temp_dir().join("optimage-bulk-saved.zip");
+        let mut state = State::default();
+        state.set_archive_save_result(Err("disco lleno".to_string()));
+
+        state.save_archive(&[1, 2, 3], &destination);
+
+        assert_eq!(std::fs::read(&destination).unwrap(), [1, 2, 3]);
+        assert!(state.archive_save_error.is_none());
+        std::fs::remove_file(destination).unwrap();
+    }
+
+    #[test]
+    fn a_failed_archive_write_reports_a_localized_error() {
+        let destination = std::env::temp_dir();
+        let mut state = State {
+            language: Language::Spanish,
+            ..State::default()
+        };
+
+        state.save_archive(&[1, 2, 3], &destination);
+
+        assert!(
+            state
+                .archive_save_error
+                .as_deref()
+                .unwrap()
+                .starts_with("No se pudo crear o guardar el archivo ZIP:")
+        );
     }
 
     #[test]

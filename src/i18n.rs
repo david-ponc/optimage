@@ -26,6 +26,8 @@ pub struct Texts {
     pub drop_hint: &'static str,
     pub size_grew_help: &'static str,
     pub download_help: &'static str,
+    pub download_images_one: &'static str,
+    pub download_images_many: &'static str,
     pub remove_help: &'static str,
     pub image_one: &'static str,
     pub image_many: &'static str,
@@ -43,7 +45,10 @@ pub struct Texts {
     pub add_images_title: &'static str,
     pub images_filter: &'static str,
     pub save_image_title: &'static str,
+    pub save_archive_title: &'static str,
     pub save_filter_template: &'static str,
+    pub save_archive_filter: &'static str,
+    pub save_archive_failed_template: &'static str,
 }
 
 impl Texts {
@@ -66,12 +71,23 @@ impl Texts {
         }
     }
 
+    pub fn download_images(&self, count: usize) -> String {
+        match count {
+            1 => self.download_images_one.to_string(),
+            count => fill(self.download_images_many, count),
+        }
+    }
+
     pub fn save_failed(&self, error: &str) -> String {
         fill_error(self.save_failed_template, error)
     }
 
     pub fn save_filter(&self, format: &str) -> String {
         self.save_filter_template.replace("{format}", format)
+    }
+
+    pub fn save_archive_failed(&self, error: &str) -> String {
+        fill_error(self.save_archive_failed_template, error)
     }
 }
 
@@ -109,6 +125,8 @@ pub static SPANISH: Texts = Texts {
     drop_hint: "Cualquier formato de imagen. Los demás archivos se ignoran.",
     size_grew_help: "El archivo procesado pesa más que el original; no es lo mejor",
     download_help: "Descargar imagen",
+    download_images_one: "Descargar 1 imagen",
+    download_images_many: "Descargar {count} imágenes",
     remove_help: "Quitar imagen",
     image_one: "1 imagen",
     image_many: "{count} imágenes",
@@ -126,7 +144,10 @@ pub static SPANISH: Texts = Texts {
     add_images_title: "Añadir imágenes",
     images_filter: "Imágenes",
     save_image_title: "Guardar imagen",
+    save_archive_title: "Guardar imágenes procesadas",
     save_filter_template: "Imagen {format}",
+    save_archive_filter: "Archivo ZIP",
+    save_archive_failed_template: "No se pudo crear o guardar el archivo ZIP: {error}",
 };
 
 pub static ENGLISH: Texts = Texts {
@@ -155,6 +176,8 @@ pub static ENGLISH: Texts = Texts {
     drop_hint: "Any image format. Other files are ignored.",
     size_grew_help: "The processed file is larger than the original; this is not ideal",
     download_help: "Download image",
+    download_images_one: "Download 1 image",
+    download_images_many: "Download {count} images",
     remove_help: "Remove image",
     image_one: "1 image",
     image_many: "{count} images",
@@ -172,7 +195,10 @@ pub static ENGLISH: Texts = Texts {
     add_images_title: "Add images",
     images_filter: "Images",
     save_image_title: "Save image",
+    save_archive_title: "Save processed images",
     save_filter_template: "{format} image",
+    save_archive_filter: "ZIP archive",
+    save_archive_failed_template: "Could not create or save the ZIP archive: {error}",
 };
 
 pub fn texts(language: Language) -> &'static Texts {
@@ -221,6 +247,24 @@ mod tests {
         assert_eq!(
             ENGLISH.outdated_hint(3),
             Some("3 images use previous settings".to_string())
+        );
+    }
+
+    #[test]
+    fn bulk_download_button_and_archive_error_are_localized() {
+        assert_eq!(SPANISH.download_images(2), "Descargar 2 imágenes");
+        assert_eq!(SPANISH.download_images(1), "Descargar 1 imagen");
+        assert_eq!(ENGLISH.download_images(2), "Download 2 images");
+        assert_eq!(ENGLISH.download_images(1), "Download 1 image");
+        assert_eq!(SPANISH.save_archive_title, "Guardar imágenes procesadas");
+        assert_eq!(ENGLISH.save_archive_title, "Save processed images");
+        assert_eq!(
+            SPANISH.save_archive_failed("disco lleno"),
+            "No se pudo crear o guardar el archivo ZIP: disco lleno"
+        );
+        assert_eq!(
+            ENGLISH.save_archive_failed("disk full"),
+            "Could not create or save the ZIP archive: disk full"
         );
     }
 

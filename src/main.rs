@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod archive;
 mod i18n;
 mod jobs;
 mod locale;
@@ -11,6 +12,7 @@ mod ui;
 use rune::tok;
 use rune::{App, AppSpec, Cx, El, FileDialogOptions, ImageCache, Titlebar, Tx, col, el, row, text};
 use state::{IMAGE_EXTENSIONS, State};
+use ui::bulk_download::bulk_download_bar;
 use ui::dropzone::{drop_overlay, import_button};
 use ui::image_list::{image_list, summary};
 use ui::section::section;
@@ -62,7 +64,13 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
     let selected_images = section(
         texts.selected_images,
         summary(&state.images, texts, dark),
-        image_list(&state.images, texts, dark),
+        col()
+            .w_full()
+            .grow(1.0)
+            .min_h(0.0)
+            .gap(8.0)
+            .child(bulk_download_bar(state, texts, dark))
+            .child(image_list(&state.images, texts, dark)),
         dark,
     )
     .grow(1.0)
