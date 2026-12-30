@@ -87,8 +87,13 @@ pub fn settings_section(
 }
 
 fn segment_look(k: &Kit) -> SegmentedLook {
+    let track_fill = if k.dark {
+        Color::BLACK.alpha(0.18)
+    } else {
+        Color::BLACK.alpha(0.06)
+    };
     SegmentedLook {
-        track_fill: Color::BLACK.alpha(0.18),
+        track_fill,
         track_border_width: 0.5,
         track_border_color: k.c.border_muted,
         indicator_fill: k.c.bg_base,
