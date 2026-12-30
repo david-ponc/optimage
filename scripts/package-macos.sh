@@ -17,7 +17,17 @@ output_dir="$repo_root/dist/macos"
 mkdir -p "$output_dir"
 
 cargo build --locked --release --target "$target"
-cargo packager --release --formats dmg --target "$target" --out-dir "$staging"
+for attempt in 1 2 3; do
+  rm -rf "${staging:?}"/*
+  if cargo packager --release --formats dmg --target "$target" --out-dir "$staging"; then
+    break
+  fi
+  if (( attempt == 3 )); then
+    exit 1
+  fi
+  echo "DMG creation failed (attempt $attempt of 3), retrying" >&2
+  sleep 30
+done
 
 shopt -s nullglob
 dmgs=("$staging"/*.dmg)

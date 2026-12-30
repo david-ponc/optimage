@@ -25,9 +25,26 @@ collect() {
 
 cargo build --locked --release --target "$target"
 strip -s "target/$target/release/optimage"
-cargo packager --release --formats deb,appimage --target "$target" --out-dir "$staging"
+cargo packager --release --formats deb --target "$target" --out-dir "$staging"
 cargo generate-rpm --target "$target" --output "$staging/"
 
+appdir="$staging/AppDir"
+dpkg-deb -x "$staging"/*.deb "$appdir"
+cp packaging/linux/optimage.desktop "$appdir/optimage.desktop"
+cp assets/icons/512x512.png "$appdir/optimage.png"
+cat > "$appdir/AppRun" <<'EOF'
+#!/bin/sh
+HERE=$(dirname "$(readlink -f "$0")")
+exec "$HERE/usr/bin/optimage" "$@"
+EOF
+chmod 755 "$appdir/AppRun"
+
+appimagetool="$staging/appimagetool"
+curl -fsSL -o "$appimagetool" \
+  https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+chmod 755 "$appimagetool"
+ARCH=x86_64 "$appimagetool" --appimage-extract-and-run "$appdir" "$staging/Optimage-x86_64.AppImage"
+
 collect "$staging/*.deb" "$output_dir/Optimage_${version}_linux_x64.deb"
-collect "$staging/*.AppImage" "$output_dir/Optimage_${version}_linux_x64.AppImage"
+collect "$staging/Optimage-x86_64.AppImage" "$output_dir/Optimage_${version}_linux_x64.AppImage"
 collect "$staging/*.rpm" "$output_dir/Optimage_${version}_linux_x64.rpm"
