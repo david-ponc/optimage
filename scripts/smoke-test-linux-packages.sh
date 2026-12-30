@@ -34,15 +34,19 @@ check_launch() {
 [[ -f $rpm ]] || fail "missing $rpm"
 [[ -f $appimage ]] || fail "missing $appimage"
 
-dpkg-deb --field "$deb" Architecture | grep -qx amd64 || fail "deb architecture is not amd64"
-dpkg-deb --contents "$deb" | grep -q '\./usr/bin/optimage$' || fail "deb does not contain /usr/bin/optimage"
+deb_architecture=$(dpkg-deb --field "$deb" Architecture)
+[[ $deb_architecture == amd64 ]] || fail "deb architecture is $deb_architecture, expected amd64"
+deb_contents=$(dpkg-deb --contents "$deb")
+grep -q '\./usr/bin/optimage$' <<< "$deb_contents" || fail "deb does not contain /usr/bin/optimage"
 dpkg-deb --extract "$deb" "$work/deb"
 check_glibc "$work/deb/usr/bin/optimage"
 check_launch "$work/deb/usr/bin/optimage"
 
-rpm -qp --queryformat '%{ARCH}' "$rpm" | grep -qx x86_64 || fail "rpm architecture is not x86_64"
-rpm -qpl "$rpm" | grep -qx /usr/bin/optimage || fail "rpm does not contain /usr/bin/optimage"
-rpm -qpl "$rpm" | grep -qx /usr/share/applications/optimage.desktop || fail "rpm does not contain the desktop entry"
+rpm_architecture=$(rpm -qp --queryformat '%{ARCH}' "$rpm")
+[[ $rpm_architecture == x86_64 ]] || fail "rpm architecture is $rpm_architecture, expected x86_64"
+rpm_contents=$(rpm -qpl "$rpm")
+grep -qx /usr/bin/optimage <<< "$rpm_contents" || fail "rpm does not contain /usr/bin/optimage"
+grep -qx /usr/share/applications/optimage.desktop <<< "$rpm_contents" || fail "rpm does not contain the desktop entry"
 
 cp "$appimage" "$work/Optimage.AppImage"
 chmod +x "$work/Optimage.AppImage"
