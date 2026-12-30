@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Optimage
+Comment=Optimize images
+Exec=optimage
+Icon=optimage
+Terminal=false
+Categories=Graphics;Photography;

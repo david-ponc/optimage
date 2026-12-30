@@ -1,0 +1,122 @@
+name: Package
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Install cargo-packager
+        shell: pwsh
+        run: cargo install cargo-packager --version 0.11.8 --locked
+
+      - name: Build Windows setup installer
+        shell: pwsh
+        run: ./scripts/package-windows.ps1
+
+      - name: Smoke-test install, launch, and uninstall
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem dist/windows -Filter "Optimage_*_windows_x64_setup.exe" |
+            Select-Object -First 1
+          if (-not $installer) {
+            throw "Windows setup installer was not generated"
+          }
+          ./scripts/smoke-test-windows-installer.ps1 -InstallerPath $installer.FullName
+
+      - name: Upload Windows setup installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: optimage-windows-x64-setup
+          path: dist/windows/Optimage_*_windows_x64_setup.exe
+          if-no-files-found: error
+
+  package-macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: macos-15-intel
+            target: x86_64-apple-darwin
+          - arch: arm64
+            runner: macos-15
+            target: aarch64-apple-darwin
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Install cargo-packager
+        run: cargo install cargo-packager --version 0.11.8 --locked
+
+      - name: Build macOS DMG
+        run: bash ./scripts/package-macos.sh ${{ matrix.arch }}
+
+      - name: Smoke-test DMG contents
+        run: bash ./scripts/smoke-test-macos-dmg.sh dist/macos/Optimage_*_macos_${{ matrix.arch }}.dmg ${{ matrix.arch }}
+
+      - name: Upload macOS DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: optimage-macos-${{ matrix.arch }}-dmg
+          path: dist/macos/Optimage_*_macos_${{ matrix.arch }}.dmg
+          if-no-files-found: error
+
+  package-linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install Linux build and packaging dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libfontconfig1-dev libxkbcommon-dev libwayland-dev \
+            libx11-dev libxcb1-dev libdbus-1-dev libudev-dev libssl-dev \
+            rpm file binutils libfuse2 xvfb
+
+      - name: Set up stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-gnu
+
+      - name: Install cargo-packager and cargo-generate-rpm
+        run: |
+          cargo install cargo-packager --version 0.11.8 --locked
+          cargo install cargo-generate-rpm --version 0.20.0 --locked
+
+      - name: Build Linux packages
+        run: bash ./scripts/package-linux.sh
+
+      - name: Smoke-test deb, rpm, and AppImage
+        run: bash ./scripts/smoke-test-linux-packages.sh dist/linux
+
+      - name: Upload Linux packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: optimage-linux-x64-packages
+          path: dist/linux/*
+          if-no-files-found: error
