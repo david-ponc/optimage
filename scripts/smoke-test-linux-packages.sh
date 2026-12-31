@@ -37,7 +37,7 @@ check_launch() {
 deb_architecture=$(dpkg-deb --field "$deb" Architecture)
 [[ $deb_architecture == amd64 ]] || fail "deb architecture is $deb_architecture, expected amd64"
 deb_contents=$(dpkg-deb --contents "$deb")
-grep -q '\./usr/bin/optimage$' <<< "$deb_contents" || fail "deb does not contain /usr/bin/optimage"
+grep -qE ' (\./|/)?usr/bin/optimage$' <<< "$deb_contents" || fail "deb does not contain /usr/bin/optimage"
 dpkg-deb --extract "$deb" "$work/deb"
 check_glibc "$work/deb/usr/bin/optimage"
 check_launch "$work/deb/usr/bin/optimage"
