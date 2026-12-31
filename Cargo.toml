@@ -31,6 +31,18 @@ icons = [
     "assets/icons/512x512.png",
 ]
 
+[package.metadata.packager.deb]
+depends = [
+    "libdbus-1-3",
+    "libegl1",
+    "libfontconfig1",
+    "libgl1",
+    "libwayland-client0",
+    "libx11-6",
+    "libxkbcommon-x11-0",
+    "libxkbcommon0",
+]
+
 [package.metadata.generate-rpm]
 assets = [
     { source = "target/release/optimage", dest = "/usr/bin/optimage", mode = "755" },
