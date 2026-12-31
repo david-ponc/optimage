@@ -25,9 +25,12 @@ check_glibc() {
 }
 
 check_launch() {
-  local status=0
-  timeout 20 xvfb-run -a "$@" >/dev/null 2>&1 || status=$?
-  (( status == 124 )) || fail "$1 exited early with status $status"
+  local status=0 log="$work/launch.log"
+  timeout 20 xvfb-run -a "$@" >"$log" 2>&1 || status=$?
+  if (( status != 124 )); then
+    cat "$log" >&2
+    fail "$1 exited early with status $status"
+  fi
 }
 
 [[ -f $deb ]] || fail "missing $deb"
